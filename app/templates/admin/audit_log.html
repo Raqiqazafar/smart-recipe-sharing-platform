@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Audit Log - Admin - Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-3">
+  <!-- Header and Breadcrumb -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-3 border-bottom gap-2">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Dashboard</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Audit Log</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold text-dark mb-0">
+        <i class="bi bi-journal-text text-secondary me-2"></i>Administrative Audit Log
+      </h1>
+      <p class="text-muted small mb-0 mt-1">
+        Showing up to 50 most recent administrative actions and security-sensitive events.
+      </p>
+    </div>
+    <div>
+      <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+      </a>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="card shadow-sm border mb-4">
+    <div class="card-body py-3">
+      <form method="GET" action="{{ url_for('admin.audit_log') }}" class="row g-2 align-items-center">
+        <div class="col-md-6">
+          <div class="input-group">
+            <span class="input-group-text border-end-0 text-muted">
+              <i class="bi bi-search"></i>
+            </span>
+            <input type="text" name="action" class="form-control border-start-0" placeholder="Filter by action name (e.g. approve, reject, delete, role)..." value="{{ action_filter }}">
+          </div>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter Log</button>
+          {% if action_filter %}
+            <a href="{{ url_for('admin.audit_log') }}" class="btn btn-outline-secondary btn-sm" title="Clear Filter" aria-label="Clear Filter">
+              <i class="bi bi-x-circle"></i>
+            </a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Audit Entries Table Card -->
+  <div class="card shadow-sm border mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0 text-dark">
+        Audit Records ({{ entries|length }})
+      </h2>
+      <span class="badge bg-light text-muted border">Latest 50 Entries</span>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 0.9rem;">
+          <thead class="table-light">
+            <tr>
+              <th scope="col" style="width: 70px;">Log ID</th>
+              <th scope="col" style="width: 170px;">Timestamp (UTC)</th>
+              <th scope="col" style="width: 150px;">Admin User</th>
+              <th scope="col" style="width: 190px;">Action</th>
+              <th scope="col" style="width: 120px;">Target Type</th>
+              <th scope="col" style="width: 100px;">Target ID</th>
+              <th scope="col">Event Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr>
+                <td class="text-muted small">#{{ entry.id }}</td>
+
+                <td class="text-muted small">
+                  {{ entry.created_at.strftime('%Y-%m-%d %H:%M:%S') if entry.created_at else '-' }}
+                </td>
+
+                <td>
+                  <span class="fw-semibold text-dark">
+                    <i class="bi bi-shield-lock-fill text-danger me-1"></i>{{ entry.admin.username }}
+                  </span>
+                </td>
+
+                <td>
+                  {% if 'approve' in entry.action %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                      <i class="bi bi-check-circle me-1"></i>{{ entry.action }}
+                    </span>
+                  {% elif 'reject' in entry.action %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                      <i class="bi bi-x-circle me-1"></i>{{ entry.action }}
+                    </span>
+                  {% elif 'delete' in entry.action %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                      <i class="bi bi-trash me-1"></i>{{ entry.action }}
+                    </span>
+                  {% elif 'role' in entry.action %}
+                    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                      <i class="bi bi-shield me-1"></i>{{ entry.action }}
+                    </span>
+                  {% elif 'user' in entry.action %}
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                      <i class="bi bi-person me-1"></i>{{ entry.action }}
+                    </span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                      {{ entry.action }}
+                    </span>
+                  {% endif %}
+                </td>
+
+                <td class="text-uppercase extra-small text-muted">
+                  {{ entry.target_type }}
+                </td>
+
+                <td class="text-muted small">
+                  {{ entry.target_id or '-' }}
+                </td>
+
+                <td class="text-muted small text-break">
+                  {{ entry.details or '-' }}
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="7" class="text-center py-5 text-muted">
+                  <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
+                  No audit log entries found matching criteria.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

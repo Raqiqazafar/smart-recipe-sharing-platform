@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In &bull; Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+      <div class="card auth-card shadow-sm border">
+        <div class="card-body p-4 p-md-5">
+          <div class="text-center mb-4">
+            <div class="feature-icon-wrapper mx-auto mb-3 rounded-circle">
+              <i class="bi bi-box-arrow-in-right"></i>
+            </div>
+            <h3 class="fw-bold text-dark">Welcome Back</h3>
+            <p class="text-muted small mb-0">Enter your credentials to access your recipes &amp; cookbooks</p>
+          </div>
+
+          <form method="POST" action="{{ url_for('auth.login', next=request.args.get('next')) }}" novalidate>
+            {{ form.hidden_tag() }}
+
+            <!-- Username or Email Field -->
+            <div class="mb-3">
+              <label for="{{ form.username_or_email.id }}" class="form-label fw-semibold small">
+                {{ form.username_or_email.label.text }}
+              </label>
+              <div class="input-group">
+                <span class="input-group-text border-end-0">
+                  <i class="bi bi-person"></i>
+                </span>
+                {{ form.username_or_email(
+                  class="form-control border-start-0" + (" is-invalid" if form.username_or_email.errors else ""),
+                  placeholder="Enter username or email",
+                  autocomplete="username",
+                  required=True
+                ) }}
+              </div>
+              {% for error in form.username_or_email.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <!-- Password Field -->
+            <div class="mb-3">
+              <label for="{{ form.password.id }}" class="form-label fw-semibold small">
+                {{ form.password.label.text }}
+              </label>
+              <div class="input-group">
+                <span class="input-group-text border-end-0">
+                  <i class="bi bi-lock"></i>
+                </span>
+                {{ form.password(
+                  class="form-control border-start-0 border-end-0" + (" is-invalid" if form.password.errors else ""),
+                  placeholder="Enter your password",
+                  autocomplete="current-password",
+                  required=True
+                ) }}
+                <button type="button" class="btn password-toggle-btn border-start-0" data-target="{{ form.password.id }}" aria-label="Show password">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+              {% for error in form.password.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <!-- Remember Me & Forgot Password -->
+            <div class="mb-4 d-flex justify-content-between align-items-center">
+              <div class="form-check">
+                {{ form.remember_me(class="form-check-input") }}
+                <label class="form-check-label text-muted small" for="{{ form.remember_me.id }}">
+                  {{ form.remember_me.label.text }}
+                </label>
+              </div>
+              <a href="{{ url_for('auth.forgot_password') }}" class="small fw-medium link-hover">Forgot password?</a>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="d-grid mb-3">
+              <button type="submit" class="btn btn-primary py-2 fw-semibold text-white">
+                <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+              </button>
+            </div>
+          </form>
+
+          <div class="divider">or</div>
+
+          <div class="text-center small text-muted">
+            Don&rsquo;t have an account yet?
+            <a href="{{ url_for('auth.register') }}" class="text-primary fw-semibold link-hover">
+              Create an account
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

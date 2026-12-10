@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+
+{% block title %}Browse Recipes &bull; Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <!-- Page Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <span class="meta-pill mb-2"><i class="bi bi-compass"></i> Community Kitchen</span>
+      <h2 class="fw-bold mb-1">Browse Recipes</h2>
+      <p class="text-muted small mb-0">
+        Discover {{ pagination.total }} delicious community-tested and approved recipe{% if pagination.total != 1 %}s{% endif %}
+      </p>
+    </div>
+    {% if current_user.is_authenticated and not current_user.is_admin %}
+      <a href="{{ url_for('recipes.create') }}" class="btn btn-primary px-3 text-white">
+        <i class="bi bi-plus-lg me-1"></i> Submit a Recipe
+      </a>
+    {% endif %}
+  </div>
+
+  <!-- Filters & Sorting Card -->
+  <div class="card border shadow-sm rounded-4 mb-4 bg-white">
+    <div class="card-body p-3 p-md-4">
+      <form method="GET" action="{{ url_for('recipes.browse') }}" class="row g-3 align-items-end">
+        <!-- Category Filter -->
+        <div class="col-6 col-md-3 col-lg-2">
+          <label for="category" class="form-label small fw-semibold text-muted">Category</label>
+          <select name="category" id="category" class="form-select form-select-sm">
+            <option value="all" {% if current_category == 'all' or not current_category %}selected{% endif %}>All Categories</option>
+            {% for val, label in categories %}
+              <option value="{{ val }}" {% if current_category == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Cuisine Filter -->
+        <div class="col-6 col-md-3 col-lg-2">
+          <label for="cuisine" class="form-label small fw-semibold text-muted">Cuisine</label>
+          <select name="cuisine" id="cuisine" class="form-select form-select-sm">
+            <option value="all" {% if current_cuisine == 'all' or not current_cuisine %}selected{% endif %}>All Cuisines</option>
+            {% for val, label in cuisines %}
+              {% if val %}
+                <option value="{{ val }}" {% if current_cuisine == val %}selected{% endif %}>{{ label }}</option>
+              {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Difficulty Filter -->
+        <div class="col-6 col-md-2 col-lg-2">
+          <label for="difficulty" class="form-label small fw-semibold text-muted">Difficulty</label>
+          <select name="difficulty" id="difficulty" class="form-select form-select-sm">
+            <option value="all" {% if current_difficulty == 'all' or not current_difficulty %}selected{% endif %}>All Levels</option>
+            {% for val, label in difficulties %}
+              <option value="{{ val }}" {% if current_difficulty == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Max Total Time Filter -->
+        <div class="col-6 col-md-2 col-lg-2">
+          <label for="max_time" class="form-label small fw-semibold text-muted">Max Total Time</label>
+          <select name="max_time" id="max_time" class="form-select form-select-sm">
+            <option value="" {% if not current_max_time %}selected{% endif %}>Any Time</option>
+            <option value="15" {% if current_max_time == 15 %}selected{% endif %}>&le; 15 mins</option>
+            <option value="30" {% if current_max_time == 30 %}selected{% endif %}>&le; 30 mins</option>
+            <option value="60" {% if current_max_time == 60 %}selected{% endif %}>&le; 60 mins</option>
+            <option value="120" {% if current_max_time == 120 %}selected{% endif %}>&le; 2 hours</option>
+          </select>
+        </div>
+
+        <!-- Sorting -->
+        <div class="col-8 col-md-2 col-lg-2">
+          <label for="sort" class="form-label small fw-semibold text-muted">Sort By</label>
+          <select name="sort" id="sort" class="form-select form-select-sm">
+            <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Newest First</option>
+            <option value="top_rated" {% if current_sort == 'top_rated' %}selected{% endif %}>Top Rated</option>
+          </select>
+        </div>
+
+        <!-- Submit & Reset Action Buttons -->
+        <div class="col-4 col-md-2 col-lg-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1 text-white">
+            <i class="bi bi-filter me-1"></i> Filter
+          </button>
+          <a href="{{ url_for('recipes.browse') }}" class="btn btn-outline-secondary btn-sm" title="Clear Filters" aria-label="Clear Filters">
+            <i class="bi bi-arrow-counterclockwise"></i>
+          </a>
+        </div>
+      </form>
+
+      {% set has_filters = (current_category and current_category != 'all') or (current_cuisine and current_cuisine != 'all') or (current_difficulty and current_difficulty != 'all') or current_max_time %}
+      {% if has_filters %}
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3 pt-3 border-top">
+          <span class="extra-small text-muted fw-semibold text-uppercase">Active filters:</span>
+          {% if current_category and current_category != 'all' %}
+            <span class="meta-pill text-capitalize">{{ current_category }}</span>
+          {% endif %}
+          {% if current_cuisine and current_cuisine != 'all' %}
+            <span class="meta-pill olive">{{ current_cuisine }}</span>
+          {% endif %}
+          {% if current_difficulty and current_difficulty != 'all' %}
+            <span class="meta-pill gold text-capitalize">{{ current_difficulty }}</span>
+          {% endif %}
+          {% if current_max_time %}
+            <span class="meta-pill">&le; {{ current_max_time }} min</span>
+          {% endif %}
+          <a href="{{ url_for('recipes.browse') }}" class="extra-small fw-semibold ms-1">Clear all</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recipe Cards Grid -->
+  {% if recipes %}
+    <div class="row g-4 mb-5">
+      {% for recipe in recipes %}
+        <div class="col-md-6 col-lg-4">
+          <article class="recipe-card h-100 d-flex flex-column">
+            <div class="cover cover-{{ recipe.category }}">
+              {% if recipe.image_url %}
+                <img src="{{ recipe.image_url }}" alt="{{ recipe.title }}" loading="lazy">
+              {% else %}
+                <i class="bi bi-egg-fried"></i>
+              {% endif %}
+              <span class="cat-pill">{{ recipe.category }}</span>
+              {% if recipe.cuisine %}
+                <span class="cuisine-pill">{{ recipe.cuisine }}</span>
+              {% endif %}
+              {% if current_user.is_authenticated %}
+                {% set is_saved = recipe.is_saved_by(current_user) %}
+                <button
+                  type="button"
+                  class="btn-favourite cookbook-card-toggle-btn {% if is_saved %}active{% endif %}"
+                  data-recipe-id="{{ recipe.id }}"
+                  aria-label="{% if is_saved %}Remove from cookbook{% else %}Save to cookbook{% endif %}"
+                  title="{% if is_saved %}Saved in your cookbook{% else %}Save to cookbook{% endif %}"
+                >
+                  <i class="bi {% if is_saved %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+                </button>
+              {% endif %}
+            </div>
+
+            <div class="p-4 d-flex flex-column flex-grow-1">
+              <h5 class="card-title mb-2">
+                <a href="{{ url_for('recipes.detail', recipe_id=recipe.id) }}" class="text-dark stretched-link">
+                  {{ recipe.title }}
+                </a>
+              </h5>
+
+              {% if recipe.description %}
+                <p class="text-muted small mb-3 flex-grow-1">
+                  {{ recipe.description[:110] }}{% if recipe.description|length > 110 %}&hellip;{% endif %}
+                </p>
+              {% else %}
+                <div class="flex-grow-1"></div>
+              {% endif %}
+
+              <div class="recipe-meta d-flex align-items-center justify-content-between pt-3 border-top">
+                <span>
+                  <i class="bi bi-clock me-1"></i> {{ recipe.total_time_minutes }} min
+                </span>
+                <span>
+                  <i class="bi bi-star-fill text-warning me-1"></i> {{ recipe.average_rating }} ({{ recipe.total_ratings }})
+                </span>
+                <span class="text-capitalize badge bg-light text-dark border">
+                  {{ recipe.difficulty }}
+                </span>
+              </div>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+
+    <!-- Pagination Controls -->
+    {% if pagination.pages > 1 %}
+      <nav aria-label="Recipe pagination" class="my-4">
+        <ul class="pagination justify-content-center">
+          <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('recipes.browse', page=pagination.prev_num, category=current_category, cuisine=current_cuisine, difficulty=current_difficulty, max_time=current_max_time, sort=current_sort) }}">
+              &laquo; Previous
+            </a>
+          </li>
+          {% for p in pagination.iter_pages(left_edge=2, left_current=2, right_current=3, right_edge=2) %}
+            {% if p %}
+              <li class="page-item {% if p == pagination.page %}active{% endif %}">
+                <a class="page-link" href="{{ url_for('recipes.browse', page=p, category=current_category, cuisine=current_cuisine, difficulty=current_difficulty, max_time=current_max_time, sort=current_sort) }}">
+                  {{ p }}
+                </a>
+              </li>
+            {% else %}
+              <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+            {% endif %}
+          {% endfor %}
+          <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+            <a class="page-link" href="{{ url_for('recipes.browse', page=pagination.next_num, category=current_category, cuisine=current_cuisine, difficulty=current_difficulty, max_time=current_max_time, sort=current_sort) }}">
+              Next &raquo;
+            </a>
+          </li>
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    <!-- Empty State -->
+    <div class="empty-state my-4">
+      <i class="bi bi-search empty-icon"></i>
+      <h4 class="fw-bold">No approved recipes found</h4>
+      <p class="small mb-4">Try adjusting your filters or search criteria, or be the first to submit a recipe in this category!</p>
+      <div class="d-flex justify-content-center gap-2">
+        <a href="{{ url_for('recipes.browse') }}" class="btn btn-outline-primary btn-sm px-3">Clear Filters</a>
+        {% if current_user.is_authenticated and not current_user.is_admin %}
+          <a href="{{ url_for('recipes.create') }}" class="btn btn-primary btn-sm px-3 text-white">Submit New Recipe</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.cookbook-card-toggle-btn').forEach(function (btn) {
+      btn.addEventListener('click', async function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+
+        var recipeId = this.dataset.recipeId;
+        var icon = this.querySelector('i');
+
+        try {
+          var res = await fetch('/cookbook/toggle/' + recipeId, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': window.getCsrfToken()
+            }
+          });
+
+          var data = await res.json();
+          if (res.ok && data.success) {
+            if (data.saved) {
+              btn.classList.add('active');
+              icon.className = 'bi bi-bookmark-fill';
+              btn.setAttribute('title', 'Saved in your cookbook');
+            } else {
+              btn.classList.remove('active');
+              icon.className = 'bi bi-bookmark';
+              btn.setAttribute('title', 'Save to cookbook');
+            }
+            window.showToast(data.message, data.saved ? 'success' : 'info');
+          } else {
+            window.showToast(data.error || 'Could not update cookbook.', 'danger');
+          }
+        } catch (err) {
+          console.error('Failed to toggle cookbook item:', err);
+          window.showToast('Network error while saving recipe.', 'danger');
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

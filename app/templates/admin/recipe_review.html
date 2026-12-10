@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+
+{% block title %}Review Recipe: {{ recipe.title }} - Admin{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <!-- Breadcrumb and Top Nav -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom gap-2">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Dashboard</a></li>
+          <li class="breadcrumb-item"><a href="{{ url_for('admin.recipes') }}">Moderation Queue</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Review #{{ recipe.id }}</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold text-dark mb-0">
+        Review: {{ recipe.title }}
+      </h1>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('admin.recipes') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Queue
+      </a>
+      {% if recipe.status == 'approved' %}
+        <a href="{{ url_for('recipes.detail', recipe_id=recipe.id) }}" class="btn btn-outline-primary btn-sm" target="_blank">
+          <i class="bi bi-box-arrow-up-right me-1"></i> View Live Page
+        </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left: Recipe Content Inspection -->
+    <div class="col-lg-8">
+      <div class="card shadow-sm border mb-4 overflow-hidden">
+        {% if recipe.image_url %}
+          <img src="{{ recipe.image_url }}" alt="{{ recipe.title }}" class="card-img-top object-fit-cover" style="max-height: 380px;">
+        {% else %}
+          <div class="card-img-top cover-{{ recipe.category }} d-flex align-items-center justify-content-center text-white" style="height: 220px;">
+            <div class="text-center">
+              <i class="bi bi-egg-fried fs-1 d-block mb-1"></i>
+              <span class="small opacity-75">No image uploaded for this recipe</span>
+            </div>
+          </div>
+        {% endif %}
+
+        <div class="card-body p-4">
+          <!-- Metadata Pills -->
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <span class="meta-pill text-capitalize">{{ recipe.category }}</span>
+            {% if recipe.cuisine %}
+              <span class="meta-pill olive">{{ recipe.cuisine }}</span>
+            {% endif %}
+            <span class="meta-pill gold text-capitalize">{{ recipe.difficulty }}</span>
+            <span class="badge bg-light text-dark border px-3 py-2">
+              <i class="bi bi-clock me-1"></i>{{ recipe.total_time_minutes }} mins
+            </span>
+            <span class="badge bg-light text-dark border px-3 py-2">
+              <i class="bi bi-people me-1"></i>Serves {{ recipe.servings or '—' }}
+            </span>
+          </div>
+
+          <!-- Description -->
+          <h2 class="h5 fw-bold text-dark mt-3 mb-2">Description</h2>
+          <p class="text-secondary">{{ recipe.description or 'No description provided.' }}</p>
+
+          <hr class="my-4">
+
+          <!-- Timing Breakdown -->
+          <div class="row text-center bg-light rounded-4 border p-3 mb-4 g-2">
+            <div class="col-4 border-end">
+              <span class="text-muted extra-small d-block">Prep Time</span>
+              <strong class="fs-5 tabular-nums">{{ recipe.prep_time_minutes or 0 }} min</strong>
+            </div>
+            <div class="col-4 border-end">
+              <span class="text-muted extra-small d-block">Cook Time</span>
+              <strong class="fs-5 tabular-nums">{{ recipe.cook_time_minutes or 0 }} min</strong>
+            </div>
+            <div class="col-4">
+              <span class="text-muted extra-small d-block">Total Time</span>
+              <strong class="fs-5 text-primary tabular-nums">{{ recipe.total_time_minutes }} min</strong>
+            </div>
+          </div>
+
+          <!-- Ingredients List -->
+          <h2 class="h5 fw-bold text-dark mb-3">
+            <i class="bi bi-basket me-2 text-success"></i>Ingredients ({{ recipe.ingredients|length }})
+          </h2>
+          {% if recipe.ingredients %}
+            <ul class="list-group list-group-flush mb-4">
+              {% for ri in recipe.ingredients %}
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                  <div>
+                    <span class="fw-medium">{{ ri.ingredient.name if ri.ingredient else 'Ingredient' }}</span>
+                    {% if ri.notes %}
+                      <span class="text-muted small fst-italic">({{ ri.notes }})</span>
+                    {% endif %}
+                  </div>
+                  <span class="badge bg-light text-dark border tabular-nums">
+                    {% if ri.quantity is not none %}{{ ri.quantity }}{% endif %}
+                    {{ ri.unit or '' }}
+                  </span>
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-muted small mb-4">No ingredients listed.</p>
+          {% endif %}
+
+          <hr class="my-4">
+
+          <!-- Instructions -->
+          <h2 class="h5 fw-bold text-dark mb-3">
+            <i class="bi bi-list-ol me-2 text-primary"></i>Instructions
+          </h2>
+          {% if recipe.instruction_steps %}
+            <div class="d-flex flex-column gap-2">
+              {% for step in recipe.instruction_steps %}
+                <div class="step-item">
+                  <div class="step-number">{{ loop.index }}</div>
+                  <div class="flex-grow-1">
+                    <p class="mb-0 text-dark step-text">{{ step }}</p>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="p-3 bg-light rounded-3 border text-secondary" style="white-space: pre-line; line-height: 1.8;">
+              {{ recipe.instructions }}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Moderation Control Panel & Author Information -->
+    <div class="col-lg-4">
+      <!-- Status Card -->
+      <div class="card shadow-sm border mb-4">
+        <div class="card-header bg-white py-3">
+          <h2 class="h6 fw-bold mb-0 text-dark">
+            <i class="bi bi-shield-check text-primary me-2"></i>Moderation Status
+          </h2>
+        </div>
+        <div class="card-body">
+          <div class="mb-3">
+            <label class="text-muted small d-block mb-1">Current Status:</label>
+            {% if recipe.status == 'approved' %}
+              <span class="badge bg-success fs-6 py-2 px-3 d-inline-flex align-items-center">
+                <i class="bi bi-check-circle-fill me-2"></i>Approved &amp; Live
+              </span>
+            {% elif recipe.status == 'rejected' %}
+              <span class="badge bg-danger fs-6 py-2 px-3 d-inline-flex align-items-center">
+                <i class="bi bi-x-circle-fill me-2"></i>Rejected
+              </span>
+            {% else %}
+              <span class="badge bg-warning text-dark fs-6 py-2 px-3 d-inline-flex align-items-center">
+                <i class="bi bi-hourglass-split me-2"></i>Pending Moderation
+              </span>
+            {% endif %}
+          </div>
+
+          {% if recipe.reviewer %}
+            <div class="mb-1 text-muted small">
+              <strong>Reviewed by:</strong> {{ recipe.reviewer.username }}
+            </div>
+            <div class="mb-3 text-muted small">
+              <strong>Reviewed on:</strong> {{ recipe.reviewed_at.strftime('%Y-%m-%d %H:%M') if recipe.reviewed_at else '-' }}
+            </div>
+          {% endif %}
+
+          {% if recipe.rejection_reason %}
+            <div class="alert alert-danger py-2 px-3 mb-3 small">
+              <div>
+                <strong>Rejection Reason:</strong><br>
+                {{ recipe.rejection_reason }}
+              </div>
+            </div>
+          {% endif %}
+
+          <!-- Moderation Actions -->
+          <div class="d-grid gap-2 mt-4">
+            <form method="POST" action="{{ url_for('admin.approve_recipe', recipe_id=recipe.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-success w-100 d-flex align-items-center justify-content-center gap-2 {{ 'disabled' if recipe.status == 'approved' }}">
+                <i class="bi bi-check-circle"></i> Approve Recipe
+              </button>
+            </form>
+
+            <button type="button" class="btn btn-warning text-dark w-100 d-flex align-items-center justify-content-center gap-2" data-bs-toggle="modal" data-bs-target="#rejectRecipeModal">
+              <i class="bi bi-x-circle"></i> Reject Recipe...
+            </button>
+
+            {% if recipe.status != 'pending' %}
+              <form method="POST" action="{{ url_for('admin.reset_recipe_pending', recipe_id=recipe.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-secondary w-100 d-flex align-items-center justify-content-center gap-2">
+                  <i class="bi bi-arrow-counterclockwise"></i> Reset to Pending
+                </button>
+              </form>
+            {% endif %}
+
+            <button type="button" class="btn btn-outline-danger w-100 d-flex align-items-center justify-content-center gap-2 mt-2" data-bs-toggle="modal" data-bs-target="#deleteRecipeModal">
+              <i class="bi bi-trash"></i> Delete Recipe
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Author Information Card -->
+      <div class="card shadow-sm border mb-4">
+        <div class="card-header bg-white py-3">
+          <h2 class="h6 fw-bold mb-0 text-dark">
+            <i class="bi bi-person me-2 text-secondary"></i>Author Information
+          </h2>
+        </div>
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="avatar avatar-placeholder fs-4">
+              {{ recipe.author.username[0].upper() }}
+            </div>
+            <div>
+              <div class="fw-bold fs-6">{{ recipe.author.username }}</div>
+              <div class="text-muted small">{{ recipe.author.email }}</div>
+            </div>
+          </div>
+
+          <ul class="list-group list-group-flush small">
+            <li class="list-group-item d-flex justify-content-between px-0">
+              <span class="text-muted">Account Role:</span>
+              <span class="badge bg-light text-dark border">{{ recipe.author.role }}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between px-0">
+              <span class="text-muted">Account Status:</span>
+              {% if recipe.author.is_active %}
+                <span class="badge bg-success-subtle text-success">Active</span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger">Deactivated</span>
+              {% endif %}
+            </li>
+            <li class="list-group-item d-flex justify-content-between px-0">
+              <span class="text-muted">Joined Date:</span>
+              <span>{{ recipe.author.created_at.strftime('%Y-%m-%d') if recipe.author.created_at else '-' }}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between px-0">
+              <span class="text-muted">Total Authored Recipes:</span>
+              <a href="{{ url_for('admin.user_recipes', user_id=recipe.author.id) }}" class="fw-bold">
+                {{ recipe.author.recipes.count() }} recipes &rarr;
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Reject Recipe -->
+<div class="modal fade" id="rejectRecipeModal" tabindex="-1" aria-labelledby="rejectRecipeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('admin.reject_recipe', recipe_id=recipe.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="rejectRecipeModalLabel">
+            <i class="bi bi-x-circle text-danger me-2"></i>Reject Recipe
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small mb-3">
+            Please specify a clear reason why <strong>{{ recipe.title }}</strong> is being rejected. This feedback helps the author fix and re-submit their recipe.
+          </p>
+          <div class="mb-3">
+            <label for="reviewRejectionReason" class="form-label fw-semibold">Rejection Reason <span class="text-danger">*</span></label>
+            <textarea class="form-control" id="reviewRejectionReason" name="rejection_reason" rows="4" required placeholder="e.g. Please clarify step 3 instructions and provide exact measurements for the sauce..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Confirm Rejection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Delete Recipe Confirmation -->
+<div class="modal fade" id="deleteRecipeModal" tabindex="-1" aria-labelledby="deleteRecipeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('admin.delete_recipe', recipe_id=recipe.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteRecipeModalLabel">
+            <i class="bi bi-trash text-danger me-2"></i>Delete Recipe Permanently
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Are you sure you want to permanently delete the recipe <strong>"{{ recipe.title }}"</strong>?</p>
+          <div class="alert alert-warning small mb-0">
+            <i class="bi bi-exclamation-triangle me-1"></i>
+            This will permanently remove the recipe, its ingredients, and any uploaded image files. This action cannot be undone.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Yes, Delete Recipe</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

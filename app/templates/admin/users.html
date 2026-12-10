@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+
+{% block title %}User Management - Admin - Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-3">
+  <!-- Header and Breadcrumb -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-3 border-bottom gap-2">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Dashboard</a></li>
+          <li class="breadcrumb-item active" aria-current="page">User Management</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold text-dark mb-0">
+        <i class="bi bi-people text-warning me-2"></i>User Management
+      </h1>
+    </div>
+    <div>
+      <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+      </a>
+    </div>
+  </div>
+
+  <!-- Search and Filters Bar -->
+  <div class="card shadow-sm border mb-4">
+    <div class="card-body py-3">
+      <form method="GET" action="{{ url_for('admin.users') }}" class="row g-2 align-items-center">
+        <div class="col-md-5">
+          <div class="input-group">
+            <span class="input-group-text border-end-0 text-muted">
+              <i class="bi bi-search"></i>
+            </span>
+            <input type="text" name="q" class="form-control border-start-0" placeholder="Search by username or email..." value="{{ search_query }}">
+          </div>
+        </div>
+
+        <div class="col-md-2">
+          <select name="role" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter by role">
+            <option value="all" {{ 'selected' if current_role == 'all' }}>All Roles</option>
+            <option value="admin" {{ 'selected' if current_role == 'admin' }}>Admin</option>
+            <option value="user" {{ 'selected' if current_role == 'user' }}>User</option>
+          </select>
+        </div>
+
+        <div class="col-md-2">
+          <select name="status" class="form-select form-select-sm" onchange="this.form.submit()" aria-label="Filter by status">
+            <option value="all" {{ 'selected' if current_status == 'all' }}>All Statuses</option>
+            <option value="active" {{ 'selected' if current_status == 'active' }}>Active</option>
+            <option value="inactive" {{ 'selected' if current_status == 'inactive' }}>Deactivated</option>
+          </select>
+        </div>
+
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+          {% if search_query or current_role != 'all' or current_status != 'all' %}
+            <a href="{{ url_for('admin.users') }}" class="btn btn-outline-secondary btn-sm" title="Clear Filters" aria-label="Clear Filters">
+              <i class="bi bi-x-circle"></i>
+            </a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Users Table Card -->
+  <div class="card shadow-sm border mb-4">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col" style="width: 50px;">#</th>
+              <th scope="col">User</th>
+              <th scope="col">Role</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="text-center">Recipes Authored</th>
+              <th scope="col">Joined Date</th>
+              <th scope="col">Last Login</th>
+              <th scope="col" class="text-end" style="width: 160px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+              <tr class="{{ 'opacity-75' if not u.is_active }}">
+                <td class="text-muted small">{{ u.id }}</td>
+
+                <td>
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="avatar-placeholder rounded-circle flex-shrink-0" style="width: 36px; height: 36px; font-size: 0.85rem;">
+                      {{ u.username[0].upper() }}
+                    </div>
+                    <div>
+                      <div class="fw-semibold text-dark">
+                        {{ u.username }}
+                        {% if u.id == current_user.id %}
+                          <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size: 0.7rem;">You</span>
+                        {% endif %}
+                      </div>
+                      <div class="text-muted extra-small">{{ u.email }}</div>
+                    </div>
+                  </div>
+                </td>
+
+                <td>
+                  {% if u.role == 'admin' %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                      <i class="bi bi-shield-lock-fill me-1"></i>Administrator
+                    </span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1">
+                      User
+                    </span>
+                  {% endif %}
+                </td>
+
+                <td>
+                  {% if u.is_active %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                      <i class="bi bi-check-circle me-1"></i>Active
+                    </span>
+                  {% else %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                      <i class="bi bi-slash-circle me-1"></i>Deactivated
+                    </span>
+                  {% endif %}
+                </td>
+
+                <td class="text-center">
+                  <a href="{{ url_for('admin.user_recipes', user_id=u.id) }}" class="badge bg-light text-dark border px-2 py-1">
+                    {{ u.recipes.count() }} recipes
+                  </a>
+                </td>
+
+                <td class="text-muted small">
+                  {{ u.created_at.strftime('%Y-%m-%d') if u.created_at else '-' }}
+                </td>
+
+                <td class="text-muted small">
+                  {{ u.last_login_at.strftime('%Y-%m-%d %H:%M') if u.last_login_at else 'Never' }}
+                </td>
+
+                <td class="text-end">
+                  <div class="dropdown">
+                    <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                      Actions
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                      <li>
+                        <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('admin.user_recipes', user_id=u.id) }}">
+                          <i class="bi bi-journal-text text-primary"></i> View Recipes
+                        </a>
+                      </li>
+
+                      <li><hr class="dropdown-divider"></li>
+
+                      {% if u.id == current_user.id %}
+                        <li>
+                          <span class="dropdown-item text-muted disabled small">
+                            <i class="bi bi-slash-circle me-2"></i> Cannot toggle self
+                          </span>
+                        </li>
+                      {% else %}
+                        <li>
+                          <button type="button" class="dropdown-item d-flex align-items-center gap-2 {{ 'text-warning' if u.is_active else 'text-success' }} user-post-action" data-action-url="{{ url_for('admin.toggle_user_status', user_id=u.id) }}">
+                            {% if u.is_active %}
+                              <i class="bi bi-pause-circle"></i> Deactivate User
+                            {% else %}
+                              <i class="bi bi-play-circle"></i> Activate User
+                            {% endif %}
+                          </button>
+                        </li>
+                      {% endif %}
+
+                      {% if u.id == current_user.id %}
+                        <li>
+                          <span class="dropdown-item text-muted disabled small">
+                            <i class="bi bi-shield me-2"></i> Cannot demote self
+                          </span>
+                        </li>
+                      {% else %}
+                        <li>
+                          <button type="button" class="dropdown-item d-flex align-items-center gap-2 open-role-modal-btn" data-user-id="{{ u.id }}" data-username="{{ u.username }}" data-role="{{ u.role }}">
+                            <i class="bi bi-shield-check text-info"></i> Change Role...
+                          </button>
+                        </li>
+                      {% endif %}
+
+                      <li><hr class="dropdown-divider"></li>
+
+                      {% if u.id == current_user.id %}
+                        <li>
+                          <span class="dropdown-item text-muted disabled small">
+                            <i class="bi bi-trash me-2"></i> Cannot delete self
+                          </span>
+                        </li>
+                      {% else %}
+                        <li>
+                          <button type="button" class="dropdown-item d-flex align-items-center gap-2 text-danger open-delete-user-modal-btn" data-user-id="{{ u.id }}" data-username="{{ u.username }}" data-recipe-count="{{ u.recipes.count() }}">
+                            <i class="bi bi-trash"></i> Delete User...
+                          </button>
+                        </li>
+                      {% endif %}
+                    </ul>
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="8" class="text-center py-5 text-muted">
+                  <i class="bi bi-people fs-1 d-block mb-2"></i>
+                  No users found matching current filters.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if pagination.pages > 1 %}
+      <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center py-3 gap-2">
+        <div class="text-muted small">
+          Showing page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} users total)
+        </div>
+        <nav aria-label="User pagination">
+          <ul class="pagination pagination-sm mb-0">
+            <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+              <a class="page-link" href="{{ url_for('admin.users', page=pagination.prev_num, role=current_role, status=current_status, q=search_query) }}">Previous</a>
+            </li>
+            {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+              {% if p %}
+                <li class="page-item {{ 'active' if p == pagination.page }}">
+                  <a class="page-link" href="{{ url_for('admin.users', page=p, role=current_role, status=current_status, q=search_query) }}">{{ p }}</a>
+                </li>
+              {% else %}
+                <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+              {% endif %}
+            {% endfor %}
+            <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+              <a class="page-link" href="{{ url_for('admin.users', page=pagination.next_num, role=current_role, status=current_status, q=search_query) }}">Next</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Modal: Change Role -->
+<div class="modal fade" id="changeRoleModal" tabindex="-1" aria-labelledby="changeRoleModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="changeRoleForm" method="POST" action="">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="changeRoleModalLabel">
+            <i class="bi bi-shield-check text-primary me-2"></i>Change User Role
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small mb-3">
+            Modify role permissions for user <strong id="roleModalUsername"></strong>.
+          </p>
+          <div class="mb-3">
+            <label for="selectUserRole" class="form-label fw-semibold">Select New Role</label>
+            <select class="form-select" id="selectUserRole" name="role" required>
+              <option value="user">User (Standard community member)</option>
+              <option value="admin">Admin (Full administrative privileges)</option>
+            </select>
+          </div>
+          <div class="alert alert-info small mb-0">
+            <i class="bi bi-info-circle me-1"></i>
+            Promoting a user to Admin grants complete access to the Admin Dashboard, Recipe Moderation, User Management, and Audit Logs.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Role Change</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Delete User with Safe Recipe Handling -->
+<div class="modal fade" id="deleteUserModal" tabindex="-1" aria-labelledby="deleteUserModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="deleteUserForm" method="POST" action="">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteUserModalLabel">
+            <i class="bi bi-trash text-danger me-2"></i>Delete User Account
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">
+            Are you sure you want to permanently delete user <strong id="deleteUserModalUsername"></strong>?
+          </p>
+          <p class="text-muted small" id="deleteUserRecipeCountNote"></p>
+
+          <div class="mb-3">
+            <label for="recipeHandlingSelect" class="form-label fw-semibold">Recipe Content Handling:</label>
+            <select class="form-select" id="recipeHandlingSelect" name="recipe_handling">
+              <option value="reassign" selected>
+                Reassign recipes to your admin account (Recommended to preserve platform recipes)
+              </option>
+              <option value="delete">
+                Permanently delete all recipes and images authored by this user
+              </option>
+            </select>
+          </div>
+
+          <div class="alert alert-danger small mb-0">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+            This account deletion cannot be undone. User's personal cookbooks, comments, and ratings will be removed.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Yes, Delete Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden Standalone Form for Single Action POSTs -->
+<form id="userActionForm" method="POST" action="" style="display:none;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var userActionForm = document.getElementById('userActionForm');
+    var roleModal = new bootstrap.Modal(document.getElementById('changeRoleModal'));
+    var deleteUserModal = new bootstrap.Modal(document.getElementById('deleteUserModal'));
+
+    document.querySelectorAll('.user-post-action').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        userActionForm.action = this.dataset.actionUrl;
+        userActionForm.submit();
+      });
+    });
+
+    document.querySelectorAll('.open-role-modal-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uid = this.dataset.userId;
+        var username = this.dataset.username;
+        var currentRole = this.dataset.role;
+        document.getElementById('roleModalUsername').textContent = username;
+        document.getElementById('selectUserRole').value = currentRole;
+        document.getElementById('changeRoleForm').action = '/admin/users/' + uid + '/change-role';
+        roleModal.show();
+      });
+    });
+
+    document.querySelectorAll('.open-delete-user-modal-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var uid = this.dataset.userId;
+        var username = this.dataset.username;
+        var recipeCount = this.dataset.recipeCount;
+        document.getElementById('deleteUserModalUsername').textContent = username;
+        document.getElementById('deleteUserRecipeCountNote').textContent =
+          'This user has authored ' + recipeCount + ' recipe(s). Choose how their submitted recipes should be handled:';
+        document.getElementById('deleteUserForm').action = '/admin/users/' + uid + '/delete';
+        deleteUserModal.show();
+      });
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,512 @@
+{% extends "base.html" %}
+
+{% block title %}Recipe Moderation - Admin - Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-3">
+  <!-- Header and Breadcrumb -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-3 border-bottom gap-2">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Dashboard</a></li>
+          <li class="breadcrumb-item active" aria-current="page">Recipe Moderation</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold text-dark mb-0">
+        <i class="bi bi-card-checklist text-primary me-2"></i>Recipe Moderation Queue
+      </h1>
+    </div>
+    <div>
+      <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Dashboard
+      </a>
+    </div>
+  </div>
+
+  <!-- Search and Filter Bar -->
+  <div class="card shadow-sm border mb-4">
+    <div class="card-body py-3">
+      <form method="GET" action="{{ url_for('admin.recipes') }}" class="row g-2 align-items-center">
+        <!-- Search Field -->
+        <div class="col-md-5">
+          <div class="input-group">
+            <span class="input-group-text border-end-0 text-muted">
+              <i class="bi bi-search"></i>
+            </span>
+            <input type="text" name="q" class="form-control border-start-0" placeholder="Search by recipe title or author username..." value="{{ search_query }}">
+          </div>
+        </div>
+
+        <!-- Status Filter Buttons -->
+        <div class="col-md-5">
+          <div class="btn-group w-100" role="group" aria-label="Status filters">
+            <a href="{{ url_for('admin.recipes', status='all', q=search_query) }}" class="btn btn-sm {{ 'btn-primary' if current_status == 'all' else 'btn-outline-secondary' }}">
+              All
+            </a>
+            <a href="{{ url_for('admin.recipes', status='pending', q=search_query) }}" class="btn btn-sm {{ 'btn-warning text-dark' if current_status == 'pending' else 'btn-outline-warning text-dark' }}">
+              Pending
+            </a>
+            <a href="{{ url_for('admin.recipes', status='approved', q=search_query) }}" class="btn btn-sm {{ 'btn-success' if current_status == 'approved' else 'btn-outline-success' }}">
+              Approved
+            </a>
+            <a href="{{ url_for('admin.recipes', status='rejected', q=search_query) }}" class="btn btn-sm {{ 'btn-danger' if current_status == 'rejected' else 'btn-outline-danger' }}">
+              Rejected
+            </a>
+          </div>
+        </div>
+
+        <!-- Submit & Reset Buttons -->
+        <div class="col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+          {% if search_query or current_status != 'all' %}
+            <a href="{{ url_for('admin.recipes') }}" class="btn btn-outline-secondary btn-sm" title="Clear Filters" aria-label="Clear Filters">
+              <i class="bi bi-x-circle"></i>
+            </a>
+          {% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bulk Actions Toolbar and Table Form -->
+  <form id="bulkForm" method="POST" action="{{ url_for('admin.bulk_recipe_action') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="bulk_action" id="bulkActionInput" value="">
+    <input type="hidden" name="bulk_rejection_reason" id="bulkRejectionReasonInput" value="">
+
+    <!-- Bulk Action Controls -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 p-2 px-3 bg-light rounded-4 border gap-2">
+      <div class="d-flex align-items-center gap-2">
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" id="selectAllCheckbox">
+          <label class="form-check-label small fw-semibold" for="selectAllCheckbox">Select All</label>
+        </div>
+        <span class="badge bg-white text-muted border ms-1" id="selectedCountBadge">0 selected</span>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="text-muted small fw-semibold">Bulk Actions:</span>
+        <button type="button" class="btn btn-success btn-sm" id="bulkApproveBtn">
+          <i class="bi bi-check-circle me-1"></i> Approve
+        </button>
+        <button type="button" class="btn btn-warning text-dark btn-sm" id="bulkRejectBtn">
+          <i class="bi bi-x-circle me-1"></i> Reject
+        </button>
+        <button type="button" class="btn btn-danger btn-sm" id="bulkDeleteBtn">
+          <i class="bi bi-trash me-1"></i> Delete
+        </button>
+      </div>
+    </div>
+
+    <!-- Recipes Moderation Table -->
+    <div class="card shadow-sm border mb-4">
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col" style="width: 40px;" class="text-center">#</th>
+                <th scope="col">Recipe</th>
+                <th scope="col">Author</th>
+                <th scope="col">Category &amp; Cuisine</th>
+                <th scope="col">Status</th>
+                <th scope="col">Submitted Date</th>
+                <th scope="col" class="text-end" style="width: 200px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for recipe in recipes %}
+                <tr>
+                  <!-- Checkbox Selection -->
+                  <td class="text-center">
+                    <input class="form-check-input recipe-checkbox" type="checkbox" name="recipe_ids[]" value="{{ recipe.id }}" aria-label="Select {{ recipe.title }}">
+                  </td>
+
+                  <!-- Recipe Title & Thumbnail -->
+                  <td>
+                    <div class="d-flex align-items-center gap-3">
+                      {% if recipe.image_url %}
+                        <img src="{{ recipe.image_url }}" alt="{{ recipe.title }}" class="rounded-3 object-fit-cover" style="width: 48px; height: 48px;">
+                      {% else %}
+                        <div class="rounded-3 cover-{{ recipe.category }} d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width: 48px; height: 48px;">
+                          <i class="bi bi-egg-fried"></i>
+                        </div>
+                      {% endif %}
+                      <div>
+                        <a href="{{ url_for('admin.recipe_review', recipe_id=recipe.id) }}" class="fw-bold text-dark link-hover">
+                          {{ recipe.title }}
+                        </a>
+                        <div class="text-muted extra-small">
+                          {{ recipe.ingredients|length }} ingredients &bull; {{ recipe.total_time_minutes }} min total
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+
+                  <!-- Author -->
+                  <td>
+                    <a href="{{ url_for('admin.user_recipes', user_id=recipe.author.id) }}" class="fw-medium text-dark link-hover">
+                      {{ recipe.author.username }}
+                    </a>
+                    <div class="text-muted extra-small">{{ recipe.author.email }}</div>
+                  </td>
+
+                  <!-- Category & Cuisine -->
+                  <td>
+                    <span class="badge bg-light text-dark border">{{ recipe.category|capitalize }}</span>
+                    {% if recipe.cuisine %}
+                      <span class="badge bg-light text-secondary border">{{ recipe.cuisine }}</span>
+                    {% endif %}
+                  </td>
+
+                  <!-- Status Badge -->
+                  <td>
+                    {% if recipe.status == 'approved' %}
+                      <span class="badge bg-success">
+                        <i class="bi bi-check-circle me-1"></i>Approved
+                      </span>
+                    {% elif recipe.status == 'rejected' %}
+                      <span class="badge bg-danger" title="{{ recipe.rejection_reason or 'No reason provided' }}">
+                        <i class="bi bi-x-circle me-1"></i>Rejected
+                      </span>
+                      {% if recipe.rejection_reason %}
+                        <div class="text-muted extra-small text-truncate" style="max-width: 180px;">
+                          <em>{{ recipe.rejection_reason }}</em>
+                        </div>
+                      {% endif %}
+                    {% else %}
+                      <span class="badge bg-warning text-dark">
+                        <i class="bi bi-hourglass-split me-1"></i>Pending
+                      </span>
+                    {% endif %}
+                  </td>
+
+                  <!-- Submitted Date -->
+                  <td class="text-muted small">
+                    {{ recipe.created_at.strftime('%Y-%m-%d %H:%M') if recipe.created_at else '-' }}
+                  </td>
+
+                  <!-- Row Actions -->
+                  <td class="text-end">
+                    <div class="btn-group btn-group-sm">
+                      <a href="{{ url_for('admin.recipe_review', recipe_id=recipe.id) }}" class="btn btn-outline-primary" title="Review Recipe">
+                        <i class="bi bi-eye me-1"></i>Review
+                      </a>
+
+                      <!-- Quick Action Dropdown -->
+                      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="visually-hidden">Toggle Actions</span>
+                      </button>
+                      <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                        {% if recipe.status != 'approved' %}
+                          <li>
+                            <button type="button" class="dropdown-item text-success single-post-action" data-action-url="{{ url_for('admin.approve_recipe', recipe_id=recipe.id) }}">
+                              <i class="bi bi-check-circle me-2"></i> Approve
+                            </button>
+                          </li>
+                        {% endif %}
+
+                        {% if recipe.status != 'rejected' %}
+                          <li>
+                            <button type="button" class="dropdown-item text-warning single-reject-btn" data-recipe-id="{{ recipe.id }}" data-recipe-title="{{ recipe.title }}">
+                              <i class="bi bi-x-circle me-2"></i> Reject...
+                            </button>
+                          </li>
+                        {% endif %}
+
+                        {% if recipe.status != 'pending' %}
+                          <li>
+                            <button type="button" class="dropdown-item text-secondary single-post-action" data-action-url="{{ url_for('admin.reset_recipe_pending', recipe_id=recipe.id) }}">
+                              <i class="bi bi-arrow-counterclockwise me-2"></i> Reset to Pending
+                            </button>
+                          </li>
+                        {% endif %}
+
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                          <button type="button" class="dropdown-item text-danger single-delete-btn" data-recipe-id="{{ recipe.id }}" data-recipe-title="{{ recipe.title }}">
+                            <i class="bi bi-trash me-2"></i> Delete Recipe
+                          </button>
+                        </li>
+                      </ul>
+                    </div>
+                  </td>
+                </tr>
+              {% else %}
+                <tr>
+                  <td colspan="7" class="text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                    No recipes found matching current criteria.
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pagination -->
+      {% if pagination.pages > 1 %}
+        <div class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center py-3 gap-2">
+          <div class="text-muted small">
+            Showing page {{ pagination.page }} of {{ pagination.pages }} ({{ pagination.total }} recipes total)
+          </div>
+          <nav aria-label="Recipe moderation pagination">
+            <ul class="pagination pagination-sm mb-0">
+              <li class="page-item {{ 'disabled' if not pagination.has_prev }}">
+                <a class="page-link" href="{{ url_for('admin.recipes', page=pagination.prev_num, status=current_status, q=search_query) }}">Previous</a>
+              </li>
+              {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+                {% if p %}
+                  <li class="page-item {{ 'active' if p == pagination.page }}">
+                    <a class="page-link" href="{{ url_for('admin.recipes', page=p, status=current_status, q=search_query) }}">{{ p }}</a>
+                  </li>
+                {% else %}
+                  <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                {% endif %}
+              {% endfor %}
+              <li class="page-item {{ 'disabled' if not pagination.has_next }}">
+                <a class="page-link" href="{{ url_for('admin.recipes', page=pagination.next_num, status=current_status, q=search_query) }}">Next</a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Modal: Single Reject -->
+<div class="modal fade" id="singleRejectModal" tabindex="-1" aria-labelledby="singleRejectModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="singleRejectForm" method="POST" action="">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="singleRejectModalLabel">
+            <i class="bi bi-x-circle text-danger me-2"></i>Reject Recipe
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small mb-2">
+            Rejecting recipe: <strong id="rejectRecipeTitle"></strong>
+          </p>
+          <div class="mb-3">
+            <label for="rejectionReasonInput" class="form-label fw-semibold">Reason for Rejection <span class="text-danger">*</span></label>
+            <textarea class="form-control" id="rejectionReasonInput" name="rejection_reason" rows="3" required placeholder="Explain clearly why this recipe was rejected and what the author should fix..."></textarea>
+            <div class="form-text">This reason will be visible to the recipe author on their dashboard.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Confirm Rejection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Bulk Reject -->
+<div class="modal fade" id="bulkRejectModal" tabindex="-1" aria-labelledby="bulkRejectModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="bulkRejectModalLabel">
+          <i class="bi bi-x-circle text-warning me-2"></i>Bulk Reject Recipes
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-2" id="bulkRejectModalNote">
+          You are about to reject selected recipes.
+        </p>
+        <div class="mb-3">
+          <label for="bulkReasonInput" class="form-label fw-semibold">Rejection Reason for All Selected <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="bulkReasonInput" rows="3" required placeholder="Explain why these recipes are being rejected..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-warning text-dark" id="confirmBulkRejectBtn">Confirm Bulk Rejection</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Confirm Action (Bulk Approve / Bulk Delete / Single Delete) -->
+<div class="modal fade" id="confirmModActionModal" tabindex="-1" aria-labelledby="confirmModActionTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="confirmModActionTitle">Confirm Action</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0" id="confirmModActionBody"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="confirmModActionSubmit">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden Standalone Action Form for Single POST Actions -->
+<form id="standaloneActionForm" method="POST" action="" style="display:none;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var selectAll = document.getElementById('selectAllCheckbox');
+    var checkboxes = document.querySelectorAll('.recipe-checkbox');
+    var countBadge = document.getElementById('selectedCountBadge');
+    var bulkForm = document.getElementById('bulkForm');
+    var standaloneForm = document.getElementById('standaloneActionForm');
+
+    var singleRejectModal = new bootstrap.Modal(document.getElementById('singleRejectModal'));
+    var bulkRejectModal = new bootstrap.Modal(document.getElementById('bulkRejectModal'));
+    var confirmModal = new bootstrap.Modal(document.getElementById('confirmModActionModal'));
+    var pendingConfirmFn = null;
+
+    function openConfirmModal(title, message, btnClass, btnLabel, onConfirm) {
+      document.getElementById('confirmModActionTitle').textContent = title;
+      document.getElementById('confirmModActionBody').textContent = message;
+      var submitBtn = document.getElementById('confirmModActionSubmit');
+      submitBtn.className = 'btn ' + btnClass;
+      submitBtn.textContent = btnLabel;
+      pendingConfirmFn = onConfirm;
+      confirmModal.show();
+    }
+
+    document.getElementById('confirmModActionSubmit').addEventListener('click', function () {
+      confirmModal.hide();
+      if (typeof pendingConfirmFn === 'function') {
+        pendingConfirmFn();
+        pendingConfirmFn = null;
+      }
+    });
+
+    function updateSelectedCount() {
+      var checked = document.querySelectorAll('.recipe-checkbox:checked');
+      if (countBadge) countBadge.textContent = checked.length + ' selected';
+    }
+
+    if (selectAll) {
+      selectAll.addEventListener('change', function () {
+        checkboxes.forEach(function (cb) { cb.checked = selectAll.checked; });
+        updateSelectedCount();
+      });
+    }
+
+    checkboxes.forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        updateSelectedCount();
+        if (!this.checked && selectAll) selectAll.checked = false;
+      });
+    });
+
+    function getCheckedIds() {
+      return Array.from(document.querySelectorAll('.recipe-checkbox:checked')).map(function (cb) { return cb.value; });
+    }
+
+    document.getElementById('bulkApproveBtn').addEventListener('click', function () {
+      var ids = getCheckedIds();
+      if (ids.length === 0) {
+        window.showToast('Please select at least one recipe to approve.', 'warning');
+        return;
+      }
+      openConfirmModal(
+        'Approve Selected Recipes',
+        'Are you sure you want to approve ' + ids.length + ' selected recipe(s)?',
+        'btn-success',
+        'Approve Recipes',
+        function () {
+          document.getElementById('bulkActionInput').value = 'approve';
+          bulkForm.submit();
+        }
+      );
+    });
+
+    document.getElementById('bulkRejectBtn').addEventListener('click', function () {
+      var ids = getCheckedIds();
+      if (ids.length === 0) {
+        window.showToast('Please select at least one recipe to reject.', 'warning');
+        return;
+      }
+      document.getElementById('bulkRejectModalNote').textContent = 'You are about to reject ' + ids.length + ' selected recipe(s).';
+      bulkRejectModal.show();
+    });
+
+    document.getElementById('confirmBulkRejectBtn').addEventListener('click', function () {
+      var reason = document.getElementById('bulkReasonInput').value.trim();
+      if (!reason) {
+        window.showToast('Please enter a rejection reason.', 'warning');
+        document.getElementById('bulkReasonInput').focus();
+        return;
+      }
+      document.getElementById('bulkActionInput').value = 'reject';
+      document.getElementById('bulkRejectionReasonInput').value = reason;
+      bulkForm.submit();
+    });
+
+    document.getElementById('bulkDeleteBtn').addEventListener('click', function () {
+      var ids = getCheckedIds();
+      if (ids.length === 0) {
+        window.showToast('Please select at least one recipe to delete.', 'warning');
+        return;
+      }
+      openConfirmModal(
+        'Delete Selected Recipes',
+        'Permanently delete ' + ids.length + ' selected recipe(s)? This action cannot be undone.',
+        'btn-danger',
+        'Delete Permanently',
+        function () {
+          document.getElementById('bulkActionInput').value = 'delete';
+          bulkForm.submit();
+        }
+      );
+    });
+
+    document.querySelectorAll('.single-post-action').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        standaloneForm.action = this.dataset.actionUrl;
+        standaloneForm.submit();
+      });
+    });
+
+    document.querySelectorAll('.single-reject-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var rid = this.dataset.recipeId;
+        var title = this.dataset.recipeTitle;
+        document.getElementById('rejectRecipeTitle').textContent = title;
+        document.getElementById('singleRejectForm').action = '/admin/recipes/' + rid + '/reject';
+        singleRejectModal.show();
+      });
+    });
+
+    document.querySelectorAll('.single-delete-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var rid = this.dataset.recipeId;
+        var title = this.dataset.recipeTitle;
+        openConfirmModal(
+          'Delete Recipe',
+          'Are you sure you want to delete "' + title + '"? This will permanently remove the recipe and its photos.',
+          'btn-danger',
+          'Yes, Delete Recipe',
+          function () {
+            standaloneForm.action = '/admin/recipes/' + rid + '/delete';
+            standaloneForm.submit();
+          }
+        );
+      });
+    });
+  });
+</script>
+{% endblock %}

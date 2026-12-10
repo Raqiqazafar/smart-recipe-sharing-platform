@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block title %}
+  {{ profile_user.username }}'s Profile &bull; Smart Recipe Platform
+{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <!-- Profile Header Card -->
+  <div class="card border shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
+    <div class="card-body p-4 p-md-5">
+      <div class="row align-items-center gy-4">
+        <div class="col-md-8 d-flex align-items-center gap-4">
+          <div class="avatar avatar-lg avatar-placeholder flex-shrink-0 fs-2">
+            {{ profile_user.username[:1].upper() }}
+          </div>
+
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <h2 class="fw-bold mb-0">{{ profile_user.username }}</h2>
+              {% if profile_user.is_admin %}
+                <span class="badge bg-danger text-white rounded-pill px-3 py-1">Admin</span>
+              {% else %}
+                <span class="badge bg-secondary text-white rounded-pill px-3 py-1">{{ profile_user.role|capitalize }}</span>
+              {% endif %}
+            </div>
+
+            {% if is_self %}
+              <div class="text-muted small mb-2">
+                <i class="bi bi-envelope me-1"></i> {{ profile_user.email }}
+              </div>
+              <div class="mb-2">
+                <a href="{{ url_for('auth.change_password') }}" class="btn btn-outline-primary btn-sm">
+                  <i class="bi bi-shield-lock me-1"></i> Change Password
+                </a>
+              </div>
+            {% endif %}
+
+            <div class="text-muted extra-small d-flex flex-wrap gap-3">
+              <span><i class="bi bi-calendar3 me-1"></i> Member since {{ profile_user.created_at.strftime('%B %Y') }}</span>
+              {% if profile_user.last_login_at and is_self %}
+                <span><i class="bi bi-clock-history me-1"></i> Last login {{ profile_user.last_login_at.strftime('%b %d, %Y') }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-4 text-md-end">
+          {% if is_self %}
+            <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+              <a href="{{ url_for('recipes.my_recipes') }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-card-checklist me-1"></i> My Recipes
+              </a>
+              <a href="{{ url_for('cookbook.my_cookbook') }}" class="btn btn-outline-success btn-sm">
+                <i class="bi bi-journal-bookmark me-1"></i> My Cookbook
+              </a>
+              {% if not current_user.is_admin %}
+                <a href="{{ url_for('recipes.create') }}" class="btn btn-primary btn-sm text-white">
+                  <i class="bi bi-plus-lg me-1"></i> Submit Recipe
+                </a>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Statistics Metrics Row -->
+  <div class="row g-3 mb-5">
+    <div class="col-6 col-md-3">
+      <div class="stat-card h-100">
+        <div class="stat-value text-success">{{ stats.total_approved }}</div>
+        <div class="stat-label mt-1">Approved Recipes</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card h-100">
+        <div class="stat-value text-info">{{ stats.saved_count }}</div>
+        <div class="stat-label mt-1">Saved in Cookbook</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card h-100">
+        <div class="stat-value text-warning">{{ stats.avg_rating }} <i class="bi bi-star-fill fs-5"></i></div>
+        <div class="stat-label mt-1">Average Recipe Rating</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card h-100">
+        <div class="stat-value text-dark">{{ stats.total_submitted }}</div>
+        <div class="stat-label mt-1">Total Submissions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- User's Approved Recipes Collection -->
+  <div class="mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <h4 class="fw-bold mb-0">
+        {% if is_self %}My Approved Recipes{% else %}{{ profile_user.username }}'s Recipes{% endif %}
+        <span class="text-muted small fw-normal">({{ approved_recipes|length }})</span>
+      </h4>
+      {% if is_self %}
+        <a href="{{ url_for('recipes.my_recipes') }}" class="btn btn-outline-secondary btn-sm">
+          View All Submissions &raquo;
+        </a>
+      {% endif %}
+    </div>
+
+    {% if approved_recipes %}
+      <div class="row g-4">
+        {% for recipe in approved_recipes %}
+          <div class="col-md-6 col-lg-4">
+            <article class="recipe-card h-100 d-flex flex-column">
+              <div class="cover cover-{{ recipe.category }}" style="height: 185px;">
+                {% if recipe.image_url %}
+                  <img src="{{ recipe.image_url }}" alt="{{ recipe.title }}" loading="lazy">
+                {% else %}
+                  <i class="bi bi-egg-fried"></i>
+                {% endif %}
+                <span class="cat-pill">{{ recipe.category }}</span>
+                {% if recipe.cuisine %}
+                  <span class="cuisine-pill">{{ recipe.cuisine }}</span>
+                {% endif %}
+              </div>
+
+              <div class="p-4 d-flex flex-column flex-grow-1">
+                <h5 class="card-title mb-2">
+                  <a href="{{ url_for('recipes.detail', recipe_id=recipe.id) }}" class="text-dark stretched-link">
+                    {{ recipe.title }}
+                  </a>
+                </h5>
+
+                {% if recipe.description %}
+                  <p class="text-muted small mb-3 flex-grow-1">
+                    {{ recipe.description[:100] }}{% if recipe.description|length > 100 %}&hellip;{% endif %}
+                  </p>
+                {% else %}
+                  <div class="flex-grow-1"></div>
+                {% endif %}
+
+                <div class="recipe-meta d-flex align-items-center justify-content-between pt-3 border-top">
+                  <span><i class="bi bi-clock me-1"></i> {{ recipe.total_time_minutes }}m</span>
+                  <span><i class="bi bi-star-fill text-warning me-1"></i> {{ recipe.average_rating }}</span>
+                  <span class="text-capitalize badge bg-light text-dark border">{{ recipe.difficulty }}</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-journal-x empty-icon"></i>
+        <h5 class="fw-bold">No approved recipes yet</h5>
+        <p class="small mb-3">
+          {% if is_self %}
+            You haven&rsquo;t had any recipes approved yet. Check your <a href="{{ url_for('recipes.my_recipes') }}">My Recipes Dashboard</a> to view pending or draft submissions.
+          {% else %}
+            This user does not have any publicly approved recipes at this time.
+          {% endif %}
+        </p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,715 @@
+{% extends "base.html" %}
+
+{% block title %}{{ recipe.title }} &bull; Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <!-- Recipe Breadcrumb & Quick Actions -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{{ url_for('recipes.browse') }}">Recipes</a></li>
+        <li class="breadcrumb-item text-capitalize">
+          <a href="{{ url_for('recipes.browse', category=recipe.category) }}">{{ recipe.category }}</a>
+        </li>
+        <li class="breadcrumb-item active text-truncate" style="max-width: 260px;" aria-current="page">{{ recipe.title }}</li>
+      </ol>
+    </nav>
+
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <!-- Copy Share Link -->
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="copyRecipeLinkBtn" title="Copy recipe link">
+        <i class="bi bi-share me-1"></i> Share
+      </button>
+
+      <!-- Print View Button -->
+      <a href="{{ url_for('recipes.print_view', recipe_id=recipe.id) }}" target="_blank" class="btn btn-outline-secondary btn-sm" title="Print-Friendly Version">
+        <i class="bi bi-printer me-1"></i> Print
+      </a>
+
+      <!-- Save to Cookbook One-Click AJAX Button -->
+      {% if current_user.is_authenticated %}
+        <button
+          type="button"
+          class="btn btn-sm {% if user_saved %}btn-primary text-white{% else %}btn-outline-primary{% endif %}"
+          id="cookbookToggleBtn"
+          data-recipe-id="{{ recipe.id }}"
+          title="{% if user_saved %}Saved in your digital cookbook{% else %}Save to your digital cookbook{% endif %}"
+        >
+          <i class="bi {% if user_saved %}bi-bookmark-check-fill{% else %}bi-bookmark-plus{% endif %} me-1" id="cookbookIcon"></i>
+          <span id="cookbookBtnText">{% if user_saved %}Saved in Cookbook{% else %}Save to Cookbook{% endif %}</span>
+        </button>
+      {% else %}
+        <a href="{{ url_for('auth.login', next=request.url) }}" class="btn btn-outline-primary btn-sm" title="Sign in to save to cookbook">
+          <i class="bi bi-bookmark-plus me-1"></i> Save to Cookbook
+        </a>
+      {% endif %}
+
+      <!-- Edit / Delete (for author or admin) -->
+      {% if current_user.is_authenticated and (current_user.id == recipe.author_id or current_user.is_admin) %}
+        <a href="{{ url_for('recipes.edit', recipe_id=recipe.id) }}" class="btn btn-outline-warning btn-sm text-dark">
+          <i class="bi bi-pencil me-1"></i> Edit
+        </a>
+        <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteOwnRecipeModal">
+          <i class="bi bi-trash me-1"></i> Delete
+        </button>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Moderation Warning Banner for pending / rejected recipes -->
+  {% if recipe.status != 'approved' %}
+    <div class="alert {% if recipe.status == 'pending' %}alert-warning{% else %}alert-danger{% endif %} mb-4 shadow-sm" role="alert">
+      <i class="bi bi-info-circle-fill fs-5 flex-shrink-0"></i>
+      <div>
+        <strong>Recipe Status: {{ recipe.status|upper }}</strong> &mdash;
+        {% if recipe.status == 'pending' %}
+          This recipe is currently in moderation review and is visible only to you and administrators.
+        {% else %}
+          This recipe was rejected. Reason: <em>{{ recipe.rejection_reason or 'No reason specified' }}</em>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Recipe Header Card -->
+  <div class="card border shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
+    <div class="row g-0">
+      <div class="col-lg-6">
+        {% if recipe.image_url %}
+          <img src="{{ recipe.image_url }}" alt="{{ recipe.title }}" class="w-100 h-100" style="min-height: 340px; max-height: 460px; object-fit: cover;">
+        {% else %}
+          <div class="w-100 h-100 cover-{{ recipe.category }} d-flex flex-column align-items-center justify-content-center text-white p-5" style="min-height: 340px;">
+            <i class="bi bi-egg-fried" style="font-size: 5rem; opacity: 0.85;"></i>
+            <span class="small mt-2 opacity-75 text-capitalize">{{ recipe.category }} Dish</span>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="col-lg-6 p-4 p-md-5 d-flex flex-column justify-content-between">
+        <div>
+          <!-- Badges Row -->
+          <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+            <span class="meta-pill text-capitalize">
+              <i class="bi bi-tag"></i> {{ recipe.category }}
+            </span>
+            {% if recipe.cuisine %}
+              <span class="meta-pill olive">
+                <i class="bi bi-globe2"></i> {{ recipe.cuisine }}
+              </span>
+            {% endif %}
+            <span class="meta-pill gold text-capitalize">
+              <i class="bi bi-speedometer2"></i> {{ recipe.difficulty }} Difficulty
+            </span>
+          </div>
+
+          <h1 class="display-6 fw-bold text-dark mb-3">{{ recipe.title }}</h1>
+
+          {% if recipe.description %}
+            <p class="lead text-secondary fs-6 mb-4">{{ recipe.description }}</p>
+          {% endif %}
+        </div>
+
+        <div>
+          <!-- Rating Display and Interactive Star Rater -->
+          <div class="p-3 bg-light rounded-4 border mb-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="fs-4 fw-bold text-dark tabular-nums" id="avgRatingDisplay">{{ avg_rating }}</span>
+                <div class="text-warning fs-5" id="avgStarIcons" aria-label="Average rating {{ avg_rating }} out of 5">
+                  {% for i in range(1, 6) %}
+                    {% if avg_rating >= i %}
+                      <i class="bi bi-star-fill"></i>
+                    {% elif avg_rating >= (i - 0.5) %}
+                      <i class="bi bi-star-half"></i>
+                    {% else %}
+                      <i class="bi bi-star"></i>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+                <span class="text-muted small" id="totalRatingsDisplay">
+                  ({{ total_ratings }} review{% if total_ratings != 1 %}s{% endif %})
+                </span>
+              </div>
+
+              <!-- Interactive Rating Widget -->
+              <div>
+                {% if current_user.is_authenticated %}
+                  <div class="d-flex align-items-center gap-1">
+                    <span class="text-muted extra-small me-1" id="userRatingLabel">
+                      {% if user_rating %}Your rating: <strong>{{ user_rating }}/5</strong>{% else %}Rate this recipe:{% endif %}
+                    </span>
+                    <div class="star-rating-widget d-inline-flex" id="starRatingWidget" role="group" aria-label="Rate this recipe">
+                      {% for score_val in range(1, 6) %}
+                        <button
+                          type="button"
+                          class="star-rating-btn {% if user_rating and user_rating >= score_val %}active{% endif %}"
+                          data-score="{{ score_val }}"
+                          aria-label="Rate {{ score_val }} star{% if score_val > 1 %}s{% endif %}"
+                          title="Rate {{ score_val }} star{% if score_val > 1 %}s{% endif %}"
+                        >
+                          <i class="bi {% if user_rating and user_rating >= score_val %}bi-star-fill{% else %}bi-star{% endif %}"></i>
+                        </button>
+                      {% endfor %}
+                    </div>
+                  </div>
+                {% else %}
+                  <small class="text-muted">
+                    <a href="{{ url_for('auth.login', next=request.url) }}" class="text-primary fw-semibold">Sign in</a> to rate
+                  </small>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+
+          <!-- Author Info -->
+          <div class="d-flex align-items-center justify-content-between mb-3 text-muted small">
+            <div class="d-flex align-items-center gap-2">
+              <span class="avatar-placeholder rounded-circle" style="width: 30px; height: 30px; font-size: 0.8rem;">
+                {{ recipe.author.username[:1].upper() if recipe.author else 'C' }}
+              </span>
+              <span>
+                By <a href="{{ url_for('main.user_profile', username=recipe.author.username) if recipe.author else '#' }}" class="text-dark fw-semibold link-hover">
+                  {{ recipe.author.username if recipe.author else 'Community Cook' }}
+                </a>
+              </span>
+            </div>
+            <div>
+              <i class="bi bi-calendar3 me-1"></i> {{ recipe.created_at.strftime('%b %d, %Y') }}
+            </div>
+          </div>
+
+          <!-- Quick Timing & Servings Stats -->
+          <div class="row text-center g-2">
+            <div class="col-3">
+              <div class="p-2 bg-light rounded-3 border">
+                <div class="text-muted extra-small">Prep Time</div>
+                <div class="fw-bold small tabular-nums">{{ recipe.prep_time_minutes or 0 }}m</div>
+              </div>
+            </div>
+            <div class="col-3">
+              <div class="p-2 bg-light rounded-3 border">
+                <div class="text-muted extra-small">Cook Time</div>
+                <div class="fw-bold small tabular-nums">{{ recipe.cook_time_minutes or 0 }}m</div>
+              </div>
+            </div>
+            <div class="col-3">
+              <div class="p-2 bg-light rounded-3 border">
+                <div class="text-muted extra-small">Total Time</div>
+                <div class="fw-bold small text-primary tabular-nums">{{ recipe.total_time_minutes }}m</div>
+              </div>
+            </div>
+            <div class="col-3">
+              <div class="p-2 bg-light rounded-3 border">
+                <div class="text-muted extra-small">Servings</div>
+                <div class="fw-bold small tabular-nums" id="servingsDisplay" data-base="{{ recipe.servings or '' }}">{{ recipe.servings or '-' }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ingredients & Steps Section -->
+  <div class="row g-4 mb-5">
+    <!-- Ingredients Column -->
+    <div class="col-lg-5">
+      <div class="card border shadow-sm rounded-4 h-100 bg-white p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="fw-bold mb-0 d-flex align-items-center">
+            <i class="bi bi-basket text-primary me-2"></i> Ingredients
+          </h4>
+          {% if recipe.ingredients %}
+            <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2 extra-small" id="copyIngredientsBtn" title="Copy ingredients list">
+              <i class="bi bi-clipboard me-1"></i> Copy
+            </button>
+          {% endif %}
+        </div>
+
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 p-2 bg-light rounded-3 border">
+          <span class="text-muted small fw-medium">Scale quantities:</span>
+          <div class="btn-group btn-group-sm" id="scaler" role="group" aria-label="Scale recipe">
+            <button type="button" class="btn btn-outline-primary" data-mult="0.5">&frac12;x</button>
+            <button type="button" class="btn btn-outline-primary active" data-mult="1">1x</button>
+            <button type="button" class="btn btn-outline-primary" data-mult="2">2x</button>
+            <button type="button" class="btn btn-outline-primary" data-mult="3">3x</button>
+          </div>
+        </div>
+        <div class="text-muted extra-small mb-3">Check off ingredients as you prepare them:</div>
+
+        {% if recipe.ingredients %}
+          <ul class="ingredient-list" id="ingredientsList">
+            {% for item in recipe.ingredients %}
+              <li>
+                <input class="form-check-input flex-shrink-0" type="checkbox" id="ing_{{ item.id }}">
+                <label class="form-check-label flex-grow-1" for="ing_{{ item.id }}" style="cursor: pointer;">
+                  {% if item.quantity is not none %}
+                    <strong class="qty" data-base="{{ item.quantity }}">{{ item.quantity }}</strong>
+                  {% endif %}
+                  {% if item.unit %}
+                    <span class="text-muted ing-unit">{{ item.unit }}</span>
+                  {% endif %}
+                  <span class="text-dark fw-medium ing-name">{{ item.ingredient.name if item.ingredient else 'Ingredient' }}</span>
+                  {% if item.notes %}
+                    <span class="text-muted small fst-italic">({{ item.notes }})</span>
+                  {% endif %}
+                </label>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-muted small mb-0">No specific ingredients entered for this recipe.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Instructions Column -->
+    <div class="col-lg-7">
+      <div class="card border shadow-sm rounded-4 h-100 bg-white p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h4 class="fw-bold mb-0 d-flex align-items-center">
+            <i class="bi bi-list-ol text-success me-2"></i> Step-by-Step Instructions
+          </h4>
+          {% if recipe.instruction_steps %}
+            <span class="badge bg-light text-muted border">{{ recipe.instruction_steps|length }} steps</span>
+          {% endif %}
+        </div>
+
+        {% if recipe.instruction_steps %}
+          <div class="d-flex flex-column gap-3 instruction-steps">
+            {% for step in recipe.instruction_steps %}
+              <div class="step-item" role="button" tabindex="0" title="Click to mark step done">
+                <div class="step-number">{{ loop.index }}</div>
+                <div class="flex-grow-1">
+                  <p class="mb-0 text-dark step-text">{{ step }}</p>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <div class="extra-small text-muted mt-3">
+            <i class="bi bi-lightbulb me-1 text-warning"></i> Tip: Click any step while cooking to mark it completed.
+          </div>
+        {% else %}
+          <p class="text-muted small mb-0">{{ recipe.instructions }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Comments and Community Section -->
+  <div class="card border shadow-sm rounded-4 bg-white p-4 p-md-5 mb-4" id="communitySection">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+      <div>
+        <h4 class="fw-bold mb-1 d-flex align-items-center">
+          <i class="bi bi-chat-dots text-primary me-2"></i> Community Comments &amp; Reviews
+          <span class="badge bg-light text-dark border ms-2 fs-6" id="commentCountBadge">{{ comments|length }}</span>
+        </h4>
+        <p class="text-muted small mb-0">Share your cooking results, tips, and taste tweaks with fellow foodies</p>
+      </div>
+    </div>
+
+    <!-- Comment Submission Form -->
+    <div class="p-3 p-md-4 bg-light border mb-4 rounded-4">
+      {% if current_user.is_authenticated %}
+        <form method="POST" action="{{ url_for('recipes.add_comment', recipe_id=recipe.id) }}" id="commentForm">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label for="commentContent" class="form-label fw-semibold small">Leave a comment</label>
+            <textarea
+              name="content"
+              id="commentContent"
+              class="form-control"
+              rows="3"
+              maxlength="2000"
+              placeholder="How did this recipe turn out? Any modifications you made?"
+              required
+            ></textarea>
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="extra-small text-muted" id="commentCharCount">0 / 2000 characters</span>
+            <button type="submit" class="btn btn-primary btn-sm text-white px-3" id="submitCommentBtn">
+              <i class="bi bi-send me-1"></i> Post Comment
+            </button>
+          </div>
+        </form>
+      {% else %}
+        <div class="text-center py-2 text-muted small">
+          Please <a href="{{ url_for('auth.login', next=request.url) }}" class="fw-semibold text-primary">Sign in</a> to post comments and rate recipes.
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Comments Listing Container -->
+    <div id="commentsContainer" class="d-flex flex-column gap-3">
+      {% if comments %}
+        {% for comment in comments %}
+          <div class="p-3 bg-white border rounded-4 shadow-sm comment-item" id="comment-{{ comment.id }}">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="avatar-placeholder rounded-circle" style="width: 34px; height: 34px; font-size: 0.85rem;">
+                  {{ comment.author.username[:1].upper() if comment.author else 'U' }}
+                </span>
+                <a href="{{ url_for('main.user_profile', username=comment.author.username) if comment.author else '#' }}" class="fw-bold text-dark link-hover small">
+                  {{ comment.author.username if comment.author else 'Foodie' }}
+                </a>
+              </div>
+
+              <div class="d-flex align-items-center gap-3">
+                <small class="text-muted extra-small">{{ comment.created_at.strftime('%b %d, %Y') }}</small>
+                {% if current_user.is_authenticated and (current_user.id == comment.user_id or current_user.is_admin) %}
+                  <form method="POST" action="{{ url_for('recipes.delete_comment', comment_id=comment.id) }}" class="d-inline delete-comment-form" data-comment-id="{{ comment.id }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-link text-danger p-0 delete-comment-btn" title="Delete your comment" aria-label="Delete comment">
+                      <i class="bi bi-trash small"></i>
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+            <p class="text-secondary mb-0 small ps-5">{{ comment.content }}</p>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="text-center text-muted py-4 small" id="noCommentsNotice">
+          No comments yet. Be the first to share your experience with this dish!
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if current_user.is_authenticated and (current_user.id == recipe.author_id or current_user.is_admin) %}
+<!-- Delete Own Recipe Modal -->
+<div class="modal fade" id="deleteOwnRecipeModal" tabindex="-1" aria-labelledby="deleteOwnRecipeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('recipes.delete', recipe_id=recipe.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteOwnRecipeModalLabel">
+            <i class="bi bi-trash text-danger me-2"></i>Delete Recipe
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Are you sure you want to permanently delete <strong>{{ recipe.title }}</strong>?</p>
+          <p class="text-muted small mb-0">This action cannot be undone.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Yes, Delete Recipe</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var recipeId = {{ recipe.id }};
+
+    // 1. Quantity & Servings Scaler
+    var servingsEl = document.getElementById('servingsDisplay');
+    document.querySelectorAll('#scaler button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('#scaler button').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+        var mult = parseFloat(b.dataset.mult);
+        document.querySelectorAll('.qty').forEach(function (q) {
+          var base = parseFloat(q.dataset.base);
+          if (isNaN(base)) return;
+          var v = base * mult;
+          q.textContent = Number.isInteger(v) ? v : String(parseFloat(v.toFixed(2)));
+        });
+        if (servingsEl && servingsEl.dataset.base) {
+          var baseServ = parseFloat(servingsEl.dataset.base);
+          if (!isNaN(baseServ)) {
+            var sv = baseServ * mult;
+            servingsEl.textContent = Number.isInteger(sv) ? sv : String(parseFloat(sv.toFixed(1)));
+          }
+        }
+      });
+    });
+
+    // 2. Step completion toggle
+    document.querySelectorAll('.instruction-steps .step-item').forEach(function (stepEl) {
+      var toggleStep = function () {
+        var done = stepEl.classList.toggle('opacity-50');
+        var text = stepEl.querySelector('.step-text');
+        if (text) text.style.textDecoration = done ? 'line-through' : 'none';
+      };
+      stepEl.addEventListener('click', toggleStep);
+      stepEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleStep();
+        }
+      });
+    });
+
+    // 3. Copy Share Link & Copy Ingredients
+    var copyLinkBtn = document.getElementById('copyRecipeLinkBtn');
+    if (copyLinkBtn) {
+      copyLinkBtn.addEventListener('click', async function () {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          window.showToast('Recipe link copied to clipboard!', 'success');
+        } catch (err) {
+          window.showToast('Copy the URL from your browser address bar.', 'info');
+        }
+      });
+    }
+
+    var copyIngBtn = document.getElementById('copyIngredientsBtn');
+    if (copyIngBtn) {
+      copyIngBtn.addEventListener('click', async function () {
+        var lines = [];
+        document.querySelectorAll('#ingredientsList li label').forEach(function (lbl) {
+          lines.push(lbl.textContent.replace(/\s+/g, ' ').trim());
+        });
+        try {
+          await navigator.clipboard.writeText(lines.join('\n'));
+          window.showToast('Ingredients copied to clipboard!', 'success');
+        } catch (err) {
+          window.showToast('Could not access clipboard.', 'warning');
+        }
+      });
+    }
+
+    // 4. One-Click AJAX Save / Unsave to Cookbook
+    var cookbookBtn = document.getElementById('cookbookToggleBtn');
+    var cookbookIcon = document.getElementById('cookbookIcon');
+    var cookbookText = document.getElementById('cookbookBtnText');
+
+    if (cookbookBtn) {
+      cookbookBtn.addEventListener('click', async function () {
+        try {
+          var res = await fetch('/cookbook/toggle/' + recipeId, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': window.getCsrfToken()
+            }
+          });
+          var data = await res.json();
+          if (res.ok && data.success) {
+            if (data.saved) {
+              cookbookBtn.classList.remove('btn-outline-primary');
+              cookbookBtn.classList.add('btn-primary', 'text-white');
+              cookbookIcon.className = 'bi bi-bookmark-check-fill me-1';
+              cookbookText.textContent = 'Saved in Cookbook';
+              cookbookBtn.setAttribute('title', 'Saved in your digital cookbook');
+            } else {
+              cookbookBtn.classList.remove('btn-primary', 'text-white');
+              cookbookBtn.classList.add('btn-outline-primary');
+              cookbookIcon.className = 'bi bi-bookmark-plus me-1';
+              cookbookText.textContent = 'Save to Cookbook';
+              cookbookBtn.setAttribute('title', 'Save to your digital cookbook');
+            }
+            window.showToast(data.message, data.saved ? 'success' : 'info');
+          } else {
+            window.showToast(data.error || 'Could not update cookbook.', 'danger');
+          }
+        } catch (err) {
+          console.error('Cookbook toggle failed:', err);
+          window.showToast('Network error while saving recipe.', 'danger');
+        }
+      });
+    }
+
+    // 5. Interactive Star Rating Widget
+    var starButtons = document.querySelectorAll('.star-rating-btn');
+    var userRatingLabel = document.getElementById('userRatingLabel');
+    var avgRatingDisplay = document.getElementById('avgRatingDisplay');
+    var avgStarIcons = document.getElementById('avgStarIcons');
+    var totalRatingsDisplay = document.getElementById('totalRatingsDisplay');
+
+    starButtons.forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        var score = parseInt(this.dataset.score, 10);
+        try {
+          var res = await fetch('/recipes/' + recipeId + '/rate', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': window.getCsrfToken()
+            },
+            body: JSON.stringify({ score: score })
+          });
+          var data = await res.json();
+          if (res.ok && data.success) {
+            starButtons.forEach(function (sb) {
+              var s = parseInt(sb.dataset.score, 10);
+              var icon = sb.querySelector('i');
+              if (s <= score) {
+                sb.classList.add('active');
+                icon.className = 'bi bi-star-fill';
+              } else {
+                sb.classList.remove('active');
+                icon.className = 'bi bi-star';
+              }
+            });
+
+            if (userRatingLabel) {
+              userRatingLabel.innerHTML = 'Your rating: <strong>' + score + '/5</strong>';
+            }
+            if (avgRatingDisplay) {
+              avgRatingDisplay.textContent = data.average_rating;
+            }
+            if (totalRatingsDisplay) {
+              totalRatingsDisplay.textContent = '(' + data.total_ratings + ' review' + (data.total_ratings === 1 ? '' : 's') + ')';
+            }
+            if (avgStarIcons) {
+              var starsHtml = '';
+              var avg = data.average_rating;
+              for (var i = 1; i <= 5; i++) {
+                if (avg >= i) starsHtml += '<i class="bi bi-star-fill"></i>';
+                else if (avg >= i - 0.5) starsHtml += '<i class="bi bi-star-half"></i>';
+                else starsHtml += '<i class="bi bi-star"></i>';
+              }
+              avgStarIcons.innerHTML = starsHtml;
+            }
+            window.showToast(data.message, 'success');
+          } else {
+            window.showToast(data.error || 'Could not submit rating.', 'danger');
+          }
+        } catch (err) {
+          console.error('Rating submission failed:', err);
+          window.showToast('Network error while submitting rating.', 'danger');
+        }
+      });
+    });
+
+    // 6. Comment Character Counter & AJAX Comment Submission + Deletion
+    var commentForm = document.getElementById('commentForm');
+    var commentContent = document.getElementById('commentContent');
+    var commentCharCount = document.getElementById('commentCharCount');
+    var commentsContainer = document.getElementById('commentsContainer');
+    var commentCountBadge = document.getElementById('commentCountBadge');
+
+    if (commentContent && commentCharCount) {
+      commentContent.addEventListener('input', function () {
+        commentCharCount.textContent = this.value.length + ' / 2000 characters';
+      });
+    }
+
+    var updateCommentBadge = function (delta) {
+      if (!commentCountBadge) return;
+      var current = parseInt(commentCountBadge.textContent, 10) || 0;
+      commentCountBadge.textContent = Math.max(0, current + delta);
+    };
+
+    if (commentForm) {
+      commentForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var content = commentContent.value.trim();
+        if (content.length < 2) {
+          window.showToast('Comment must be at least 2 characters.', 'warning');
+          commentContent.focus();
+          return;
+        }
+
+        try {
+          var res = await fetch('/recipes/' + recipeId + '/comments', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': window.getCsrfToken()
+            },
+            body: JSON.stringify({ content: content })
+          });
+          var data = await res.json();
+          if (res.ok && data.success) {
+            commentContent.value = '';
+            if (commentCharCount) commentCharCount.textContent = '0 / 2000 characters';
+            var emptyNotice = document.getElementById('noCommentsNotice');
+            if (emptyNotice) emptyNotice.remove();
+
+            var safeAuthor = window.escapeHtml(data.author);
+            var safeContent = window.escapeHtml(data.content);
+            var safeDate = window.escapeHtml(data.created_at);
+            var initial = safeAuthor ? safeAuthor.charAt(0).toUpperCase() : 'U';
+
+            var newCommentEl = document.createElement('div');
+            newCommentEl.className = 'p-3 bg-white border rounded-4 shadow-sm comment-item';
+            newCommentEl.id = 'comment-' + data.comment_id;
+            newCommentEl.innerHTML =
+              '<div class="d-flex justify-content-between align-items-center mb-2">' +
+                '<div class="d-flex align-items-center gap-2">' +
+                  '<span class="avatar-placeholder rounded-circle" style="width: 34px; height: 34px; font-size: 0.85rem;">' + initial + '</span>' +
+                  '<a href="/profile/' + encodeURIComponent(data.author) + '" class="fw-bold text-dark link-hover small">' + safeAuthor + '</a>' +
+                '</div>' +
+                '<div class="d-flex align-items-center gap-3">' +
+                  '<small class="text-muted extra-small">' + safeDate + '</small>' +
+                  '<form method="POST" action="/recipes/comments/' + data.comment_id + '/delete" class="d-inline delete-comment-form" data-comment-id="' + data.comment_id + '">' +
+                    '<input type="hidden" name="csrf_token" value="' + window.escapeHtml(window.getCsrfToken()) + '">' +
+                    '<button type="submit" class="btn btn-link text-danger p-0 delete-comment-btn" title="Delete your comment" aria-label="Delete comment">' +
+                      '<i class="bi bi-trash small"></i>' +
+                    '</button>' +
+                  '</form>' +
+                '</div>' +
+              '</div>' +
+              '<p class="text-secondary mb-0 small ps-5">' + safeContent + '</p>';
+
+            commentsContainer.prepend(newCommentEl);
+            updateCommentBadge(1);
+            window.showToast(data.message || 'Comment posted!', 'success');
+          } else {
+            window.showToast(data.error || 'Could not post comment.', 'danger');
+          }
+        } catch (err) {
+          console.error('Comment posting failed:', err);
+          window.showToast('Network error while posting comment.', 'danger');
+        }
+      });
+    }
+
+    if (commentsContainer) {
+      commentsContainer.addEventListener('submit', async function (e) {
+        var form = e.target.closest('.delete-comment-form');
+        if (!form) return;
+        e.preventDefault();
+        if (!confirm('Delete this comment?')) return;
+
+        var commentId = form.getAttribute('data-comment-id');
+        try {
+          var res = await fetch(form.action, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': window.getCsrfToken()
+            }
+          });
+          var data = await res.json();
+          if (res.ok && data.success) {
+            var item = document.getElementById('comment-' + commentId);
+            if (item) item.remove();
+            updateCommentBadge(-1);
+            if (!commentsContainer.querySelector('.comment-item')) {
+              var notice = document.createElement('div');
+              notice.id = 'noCommentsNotice';
+              notice.className = 'text-center text-muted py-4 small';
+              notice.textContent = 'No comments yet. Be the first to share your experience with this dish!';
+              commentsContainer.appendChild(notice);
+            }
+            window.showToast(data.message || 'Comment deleted.', 'info');
+          } else {
+            window.showToast(data.error || 'Could not delete comment.', 'danger');
+          }
+        } catch (err) {
+          console.error('Comment delete failed:', err);
+          window.showToast('Network error while deleting comment.', 'danger');
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-bs-theme', savedTheme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-bs-theme', 'light');
+      }
+    })();
+  </script>
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token else '' }}">
+  <title>{% block title %}Smart Recipe &amp; Cookbook Platform{% endblock %}</title>
+
+  <!-- Bootstrap 5 CSS CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <!-- Bootstrap Icons CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <!-- Google Fonts: Playfair Display (headings) + Inter (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,700&display=swap" rel="stylesheet">
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <a href="#main-content" class="skip-to-content visually-hidden-focusable">Skip to main content</a>
+
+  <!-- Navigation Header -->
+  <header>
+    <nav class="navbar navbar-expand-lg sticky-top py-2">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center" href="{{ url_for('main.index') }}">
+          <i class="bi bi-egg-fried brand-icon"></i>
+          <span>SmartRecipe</span>
+        </a>
+        <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarContent">
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
+            <li class="nav-item">
+              <a class="nav-link {% if request.endpoint == 'main.index' %}active{% endif %}" href="{{ url_for('main.index') }}">
+                <i class="bi bi-house-door me-1"></i> Home
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {% if request.endpoint == 'recipes.browse' %}active{% endif %}" href="{{ url_for('recipes.browse') }}">
+                <i class="bi bi-collection me-1"></i> Browse Recipes
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link {% if request.endpoint == 'recipes.search' %}active{% endif %}" href="{{ url_for('recipes.search') }}">
+                <i class="bi bi-magic me-1"></i> Smart Search
+              </a>
+            </li>
+            {% if current_user.is_authenticated and current_user.is_admin %}
+              {# ---- Admin-only navigation ---- #}
+              <li class="nav-item">
+                <a class="nav-link text-danger fw-semibold {% if request.endpoint == 'admin.dashboard' %}active{% endif %}" href="{{ url_for('admin.dashboard') }}">
+                  <i class="bi bi-speedometer2 me-1"></i> Dashboard
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link {% if request.endpoint in ['admin.recipes', 'admin.recipe_review'] %}active{% endif %}" href="{{ url_for('admin.recipes') }}">
+                  <i class="bi bi-check2-circle me-1"></i> Moderate Recipes
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="nav-link {% if request.endpoint in ['admin.users', 'admin.user_recipes'] %}active{% endif %}" href="{{ url_for('admin.users') }}">
+                  <i class="bi bi-people me-1"></i> Users
+                </a>
+              </li>
+            {% elif current_user.is_authenticated %}
+              {# ---- Normal user navigation ---- #}
+              <li class="nav-item">
+                <a class="nav-link {% if request.endpoint == 'cookbook.my_cookbook' %}active{% endif %}" href="{{ url_for('cookbook.my_cookbook') }}">
+                  <i class="bi bi-journal-bookmark me-1"></i> My Cookbook
+                </a>
+              </li>
+            {% endif %}
+          </ul>
+
+          <!-- Authentication Navigation -->
+          <ul class="navbar-nav ms-auto align-items-lg-center gap-2 mt-2 mt-lg-0">
+            <li class="nav-item">
+              <button id="themeBtn" type="button" class="btn btn-sm btn-light border btn-icon" aria-label="Toggle dark mode" title="Toggle color theme">
+                <i class="bi bi-moon-stars"></i>
+              </button>
+            </li>
+            {% if current_user.is_authenticated %}
+              {% if not current_user.is_admin %}
+                <li class="nav-item">
+                  <a class="btn btn-outline-primary btn-sm px-3" href="{{ url_for('recipes.create') }}">
+                    <i class="bi bi-plus-circle me-1"></i> Submit Recipe
+                  </a>
+                </li>
+              {% endif %}
+              <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle d-inline-flex align-items-center gap-2 py-1 px-3 border rounded-pill user-menu-pill" href="#" id="userMenuDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                  <i class="bi bi-person-circle fs-5 text-primary"></i>
+                  <span class="fw-semibold">{{ current_user.username }}</span>
+                  {% if current_user.is_admin %}
+                    <span class="badge bg-danger text-white rounded-pill px-2">Admin</span>
+                  {% else %}
+                    <span class="badge bg-secondary text-white rounded-pill px-2">User</span>
+                  {% endif %}
+                </a>
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" aria-labelledby="userMenuDropdown">
+                  <li>
+                    <div class="dropdown-header text-muted small">
+                      Signed in as <strong>{{ current_user.email }}</strong>
+                    </div>
+                  </li>
+                  <li><hr class="dropdown-divider"></li>
+                  {% if current_user.is_admin %}
+                    <li>
+                      <a class="dropdown-item d-flex align-items-center gap-2 fw-semibold text-danger" href="{{ url_for('admin.dashboard') }}">
+                        <i class="bi bi-speedometer2 text-danger"></i> Admin Dashboard
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('admin.recipes') }}">
+                        <i class="bi bi-check2-circle text-primary"></i> Moderate Recipes
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('admin.users') }}">
+                        <i class="bi bi-people text-warning"></i> Manage Users
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('admin.audit_log') }}">
+                        <i class="bi bi-journal-text text-secondary"></i> Audit Log
+                      </a>
+                    </li>
+                  {% else %}
+                    <li>
+                      <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('main.profile') }}">
+                        <i class="bi bi-person text-primary"></i> My Profile
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('recipes.my_recipes') }}">
+                        <i class="bi bi-card-checklist text-success"></i> My Recipes
+                      </a>
+                    </li>
+                    <li>
+                      <a class="dropdown-item d-flex align-items-center gap-2" href="{{ url_for('cookbook.my_cookbook') }}">
+                        <i class="bi bi-journal-bookmark text-info"></i> My Cookbook
+                      </a>
+                    </li>
+                  {% endif %}
+                  <li><hr class="dropdown-divider"></li>
+                  <li>
+                    <a class="dropdown-item text-danger d-flex align-items-center gap-2" href="{{ url_for('auth.logout') }}">
+                      <i class="bi bi-box-arrow-right"></i> Sign Out
+                    </a>
+                  </li>
+                </ul>
+              </li>
+            {% else %}
+              <li class="nav-item">
+                <a class="btn btn-outline-secondary btn-sm px-3" href="{{ url_for('auth.login') }}">
+                  <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+                </a>
+              </li>
+              <li class="nav-item">
+                <a class="btn btn-primary btn-sm px-3 text-white" href="{{ url_for('auth.register') }}">
+                  <i class="bi bi-person-plus me-1"></i> Create Account
+                </a>
+              </li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Flash Messages Notifications Container -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+  <div class="container mt-3">
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category if category != 'error' else 'danger' }} alert-dismissible fade show shadow-sm" role="alert">
+            {% if category == 'success' %}
+              <i class="bi bi-check-circle-fill fs-5 flex-shrink-0"></i>
+            {% elif category in ['danger', 'error'] %}
+              <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0"></i>
+            {% elif category == 'warning' %}
+              <i class="bi bi-exclamation-circle-fill fs-5 flex-shrink-0"></i>
+            {% else %}
+              <i class="bi bi-info-circle-fill fs-5 flex-shrink-0"></i>
+            {% endif %}
+            <div class="flex-grow-1">{{ message }}</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+          </div>
+        {% endfor %}
+  </div>
+    {% endif %}
+  {% endwith %}
+
+  <!-- Main View Block -->
+  <main id="main-content" class="py-4">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Footer Section -->
+  <footer class="site-footer py-4 mt-auto">
+    <div class="container small">
+      <div class="row align-items-center gy-3">
+        <div class="col-md-6 text-center text-md-start">
+          <i class="bi bi-egg-fried brand-icon"></i>
+          <span class="fw-bold footer-brand-name">SmartRecipe</span> &mdash; cook what you have, share what you love.
+        </div>
+        <div class="col-md-6 text-center text-md-end d-flex flex-wrap justify-content-center justify-content-md-end gap-3">
+          <a href="{{ url_for('main.index') }}">Home</a>
+          <a href="{{ url_for('recipes.browse') }}">Browse</a>
+          <a href="{{ url_for('recipes.search') }}">Smart Search</a>
+          {% if current_user.is_authenticated and not current_user.is_admin %}
+            <a href="{{ url_for('cookbook.my_cookbook') }}">My Cookbook</a>
+          {% endif %}
+          <span class="opacity-75">&copy; {{ now_year }} SmartRecipe</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container position-fixed bottom-0 start-50 translate-middle-x p-3" id="toastContainer" style="z-index: 1080;" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Back to Top Button -->
+  <button type="button" id="backToTopBtn" class="back-to-top" aria-label="Back to top" title="Back to top">
+    <i class="bi bi-arrow-up"></i>
+  </button>
+
+  <!-- Bootstrap 5 Bundle JS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+  <script>
+    window.getCsrfToken = function () {
+      var meta = document.querySelector('meta[name="csrf-token"]');
+      return meta ? meta.getAttribute('content') : '';
+    };
+
+    window.escapeHtml = function (str) {
+      var div = document.createElement('div');
+      div.textContent = str == null ? '' : String(str);
+      return div.innerHTML;
+    };
+
+    window.showToast = function (message, variant) {
+      var container = document.getElementById('toastContainer');
+      if (!container || !window.bootstrap) return;
+      var type = variant || 'success';
+      var iconMap = {
+        success: 'bi-check-circle-fill text-success',
+        danger: 'bi-exclamation-triangle-fill text-danger',
+        warning: 'bi-exclamation-circle-fill text-warning',
+        info: 'bi-info-circle-fill text-primary'
+      };
+      var iconClass = iconMap[type] || iconMap.info;
+
+      var toastEl = document.createElement('div');
+      toastEl.className = 'toast smart-toast align-items-center border-0 show';
+      toastEl.setAttribute('role', 'status');
+      toastEl.innerHTML =
+        '<div class="d-flex align-items-center p-2 px-3 gap-2">' +
+          '<i class="bi ' + iconClass + ' fs-5"></i>' +
+          '<div class="toast-body p-1 fw-medium">' + window.escapeHtml(message) + '</div>' +
+          '<button type="button" class="btn-close ms-auto" data-bs-dismiss="toast" aria-label="Close"></button>' +
+        '</div>';
+      container.appendChild(toastEl);
+      var toast = new bootstrap.Toast(toastEl, { delay: 3200 });
+      toast.show();
+      toastEl.addEventListener('hidden.bs.toast', function () {
+        toastEl.remove();
+      });
+    };
+  </script>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var btn = document.getElementById('themeBtn');
+      var syncThemeIcon = function () {
+        if (!btn) return;
+        var isDark = root.getAttribute('data-bs-theme') === 'dark';
+        btn.innerHTML = isDark ? '<i class="bi bi-sun-fill text-warning"></i>' : '<i class="bi bi-moon-stars"></i>';
+        btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+      };
+      syncThemeIcon();
+
+      if (btn) {
+        btn.addEventListener('click', function () {
+          var nextTheme = root.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+          root.setAttribute('data-bs-theme', nextTheme);
+          try { localStorage.setItem('theme', nextTheme); } catch (e) {}
+          syncThemeIcon();
+          window.dispatchEvent(new CustomEvent('themechange', { detail: { theme: nextTheme } }));
+        });
+      }
+
+      // Auto-dismiss flash alerts
+      setTimeout(function () {
+        document.querySelectorAll('.alert-dismissible').forEach(function (a) {
+          if (window.bootstrap) {
+            bootstrap.Alert.getOrCreateInstance(a).close();
+          }
+        });
+      }, 5500);
+
+      // Back to top button visibility and smooth scroll
+      var topBtn = document.getElementById('backToTopBtn');
+      if (topBtn) {
+        var onScroll = function () {
+          if (window.scrollY > 320) topBtn.classList.add('show');
+          else topBtn.classList.remove('show');
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+        topBtn.addEventListener('click', function () {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      // Global password visibility toggle handler
+      document.addEventListener('click', function (e) {
+        var toggle = e.target.closest('.password-toggle-btn');
+        if (!toggle) return;
+        var targetId = toggle.getAttribute('data-target');
+        var input = targetId ? document.getElementById(targetId) : toggle.closest('.input-group').querySelector('input');
+        if (!input) return;
+        var isPwd = input.getAttribute('type') === 'password';
+        input.setAttribute('type', isPwd ? 'text' : 'password');
+        var icon = toggle.querySelector('i');
+        if (icon) {
+          icon.className = isPwd ? 'bi bi-eye-slash' : 'bi bi-eye';
+        }
+        toggle.setAttribute('aria-label', isPwd ? 'Hide password' : 'Show password');
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

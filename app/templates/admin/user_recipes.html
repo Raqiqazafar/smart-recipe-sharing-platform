@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Recipes by {{ target_user.username }} - Admin{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <!-- Breadcrumb and Top Nav -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom gap-2">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Dashboard</a></li>
+          <li class="breadcrumb-item"><a href="{{ url_for('admin.users') }}">User Management</a></li>
+          <li class="breadcrumb-item active" aria-current="page">{{ target_user.username }}'s Recipes</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold text-dark mb-0">
+        <i class="bi bi-journal-text text-primary me-2"></i>Recipes by {{ target_user.username }}
+      </h1>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('admin.users') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Users
+      </a>
+      <a href="{{ url_for('admin.recipes') }}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-card-checklist me-1"></i> All Moderation
+      </a>
+    </div>
+  </div>
+
+  <!-- User Summary Card -->
+  <div class="card shadow-sm border mb-4 bg-light">
+    <div class="card-body py-3 d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div class="d-flex align-items-center gap-3">
+        <div class="avatar avatar-placeholder fs-4">
+          {{ target_user.username[0].upper() }}
+        </div>
+        <div>
+          <h2 class="h5 fw-bold mb-1 text-dark">{{ target_user.username }}</h2>
+          <div class="text-muted small">
+            <span>{{ target_user.email }}</span> &bull;
+            <span>Member since {{ target_user.created_at.strftime('%b %d, %Y') if target_user.created_at else '-' }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="badge {{ 'bg-danger' if target_user.role == 'admin' else 'bg-secondary' }} px-3 py-2">
+          {{ target_user.role|capitalize }}
+        </span>
+        {% if target_user.is_active %}
+          <span class="badge bg-success-subtle text-success border border-success px-3 py-2">Active</span>
+        {% else %}
+          <span class="badge bg-danger-subtle text-danger border border-danger px-3 py-2">Deactivated</span>
+        {% endif %}
+        <span class="badge bg-white text-dark border px-3 py-2">
+          {{ recipes|length }} Total Recipes
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recipes Table Card -->
+  <div class="card shadow-sm border mb-4">
+    <div class="card-header bg-white py-3">
+      <h2 class="h6 fw-bold mb-0 text-dark">
+        Submitted Recipes ({{ recipes|length }})
+      </h2>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col">Recipe</th>
+              <th scope="col">Category</th>
+              <th scope="col">Status</th>
+              <th scope="col">Timing</th>
+              <th scope="col">Submitted</th>
+              <th scope="col" class="text-end" style="width: 160px;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in recipes %}
+              <tr>
+                <td>
+                  <div class="d-flex align-items-center gap-3">
+                    {% if r.image_url %}
+                      <img src="{{ r.image_url }}" alt="{{ r.title }}" class="rounded-3 object-fit-cover" style="width: 44px; height: 44px;">
+                    {% else %}
+                      <div class="rounded-3 cover-{{ r.category }} d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width: 44px; height: 44px;">
+                        <i class="bi bi-egg-fried"></i>
+                      </div>
+                    {% endif %}
+                    <div>
+                      <a href="{{ url_for('admin.recipe_review', recipe_id=r.id) }}" class="fw-bold text-dark link-hover">
+                        {{ r.title }}
+                      </a>
+                      <div class="text-muted extra-small">
+                        {{ r.ingredients|length }} ingredients &bull; Serves {{ r.servings or '—' }}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+                <td>
+                  <span class="badge bg-light text-dark border">{{ r.category|capitalize }}</span>
+                </td>
+
+                <td>
+                  {% if r.status == 'approved' %}
+                    <span class="badge bg-success">Approved</span>
+                  {% elif r.status == 'rejected' %}
+                    <span class="badge bg-danger">Rejected</span>
+                    {% if r.rejection_reason %}
+                      <div class="text-muted extra-small text-truncate" style="max-width: 160px;">
+                        <em>{{ r.rejection_reason }}</em>
+                      </div>
+                    {% endif %}
+                  {% else %}
+                    <span class="badge bg-warning text-dark">Pending</span>
+                  {% endif %}
+                </td>
+
+                <td class="text-muted small">
+                  {{ r.total_time_minutes }} min total
+                </td>
+
+                <td class="text-muted small">
+                  {{ r.created_at.strftime('%Y-%m-%d %H:%M') if r.created_at else '-' }}
+                </td>
+
+                <td class="text-end">
+                  <div class="btn-group btn-group-sm">
+                    <a href="{{ url_for('admin.recipe_review', recipe_id=r.id) }}" class="btn btn-outline-primary">
+                      <i class="bi bi-eye me-1"></i>Review
+                    </a>
+                    {% if r.status == 'approved' %}
+                      <a href="{{ url_for('recipes.detail', recipe_id=r.id) }}" class="btn btn-outline-secondary" target="_blank" title="Live View">
+                        <i class="bi bi-box-arrow-up-right"></i>
+                      </a>
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="6" class="text-center py-5 text-muted">
+                  <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
+                  This user has not submitted any recipes yet.
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

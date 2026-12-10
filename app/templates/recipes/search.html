@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+
+{% block title %}Smart Ingredient Search &bull; Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <!-- Search Header Hero -->
+  <div class="p-4 p-md-5 mb-4 rounded-4 bg-white border shadow-sm">
+    <div class="row align-items-center g-4">
+      <div class="col-12">
+        <span class="meta-pill olive mb-2">
+          <i class="bi bi-magic"></i> Pantry Match Engine
+        </span>
+        <h2 class="fw-bold mb-2">Smart Ingredient Search</h2>
+        <p class="text-secondary small mb-4">
+          Tell us what you have in your fridge or pantry, and we&rsquo;ll calculate exact recipe match percentages
+          to minimize food waste and find the best dishes you can cook right now.
+        </p>
+
+        <!-- Search Form -->
+        <form method="GET" action="{{ url_for('recipes.search') }}" id="smartSearchForm">
+          <div class="mb-3">
+            <label for="ingredients" class="form-label fw-semibold small">
+              Available Ingredients (comma-separated):
+            </label>
+            <div class="input-group">
+              <span class="input-group-text bg-light text-success border-end-0">
+                <i class="bi bi-basket2"></i>
+              </span>
+              <input
+                type="text"
+                class="form-control border-start-0"
+                id="ingredients"
+                name="ingredients"
+                value="{{ ingredients_query }}"
+                placeholder="e.g. chicken, garlic, olive oil, tomato, onion"
+              >
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-1 mt-2">
+              <span class="extra-small text-muted me-1">Quick add:</span>
+              {% for quick_ing in ['chicken', 'onion', 'tomato', 'garlic', 'egg', 'rice', 'potato', 'flour', 'milk', 'butter'] %}
+                <button type="button" class="chip py-1 px-2 extra-small quick-ing-chip" data-ingredient="{{ quick_ing }}">+ {{ quick_ing }}</button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Secondary Filters Row -->
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-4">
+              <input
+                type="text"
+                class="form-control form-control-sm"
+                name="q"
+                value="{{ title_query }}"
+                placeholder="Keyword or recipe title (optional)"
+                aria-label="Filter by recipe title or keyword"
+              >
+            </div>
+            <div class="col-6 col-md-2">
+              <select name="category" class="form-select form-select-sm" aria-label="Category filter">
+                <option value="all">All Categories</option>
+                {% for val, label in categories %}
+                  <option value="{{ val }}" {% if current_category == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <select name="cuisine" class="form-select form-select-sm" aria-label="Cuisine filter">
+                <option value="all">All Cuisines</option>
+                {% for val, label in cuisines %}
+                  {% if val %}
+                    <option value="{{ val }}" {% if current_cuisine == val %}selected{% endif %}>{{ label }}</option>
+                  {% endif %}
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <select name="difficulty" class="form-select form-select-sm" aria-label="Difficulty filter">
+                <option value="all">All Levels</option>
+                {% for val, label in difficulties %}
+                  <option value="{{ val }}" {% if current_difficulty == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <select name="max_time" class="form-select form-select-sm" aria-label="Max cooking time filter">
+                <option value="">Any Time</option>
+                <option value="15" {% if current_max_time == 15 %}selected{% endif %}>&le; 15 mins</option>
+                <option value="30" {% if current_max_time == 30 %}selected{% endif %}>&le; 30 mins</option>
+                <option value="60" {% if current_max_time == 60 %}selected{% endif %}>&le; 60 mins</option>
+                <option value="120" {% if current_max_time == 120 %}selected{% endif %}>&le; 2 hours</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary px-4 text-white">
+              <i class="bi bi-search me-1"></i> Find Matching Recipes
+            </button>
+            <a href="{{ url_for('recipes.search') }}" class="btn btn-outline-secondary">
+              <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+            </a>
+          </div>
+        </form>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Search Results Section -->
+  {% if has_searched %}
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <h4 class="fw-bold mb-0">
+        Found {{ results|length }} Matching Recipe{% if results|length != 1 %}s{% endif %}
+      </h4>
+      <span class="text-muted small">
+        Ranked by highest ingredient match percentage
+      </span>
+    </div>
+
+    {% if results %}
+      <div class="row g-4 mb-5">
+        {% for item in results %}
+          {% set recipe = item.recipe %}
+          <div class="col-md-6 col-lg-4">
+            <article class="recipe-card h-100 d-flex flex-column">
+              <!-- Image Banner -->
+              <div class="cover cover-{{ recipe.category }}" style="height: 185px;">
+                {% if recipe.image_url %}
+                  <img src="{{ recipe.image_url }}" alt="{{ recipe.title }}" loading="lazy">
+                {% else %}
+                  <i class="bi bi-egg-fried"></i>
+                {% endif %}
+                <span class="cat-pill">{{ recipe.category }}</span>
+                {% if recipe.cuisine %}
+                  <span class="cuisine-pill">{{ recipe.cuisine }}</span>
+                {% endif %}
+                {% if current_user.is_authenticated %}
+                  {% set is_saved = recipe.is_saved_by(current_user) %}
+                  <button
+                    type="button"
+                    class="btn-favourite cookbook-card-toggle-btn {% if is_saved %}active{% endif %}"
+                    data-recipe-id="{{ recipe.id }}"
+                    aria-label="{% if is_saved %}Remove from cookbook{% else %}Save to cookbook{% endif %}"
+                    title="{% if is_saved %}Saved in your cookbook{% else %}Save to cookbook{% endif %}"
+                  >
+                    <i class="bi {% if is_saved %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+                  </button>
+                {% endif %}
+              </div>
+
+              <div class="p-4 d-flex flex-column flex-grow-1">
+                <!-- Match Ratio Banner -->
+                <div class="mb-2 p-2 rounded-3 border d-flex align-items-center justify-content-between
+                  {% if item.match_percentage >= 80 %}
+                    bg-success-subtle border-success-subtle text-success-emphasis
+                  {% elif item.match_percentage >= 50 %}
+                    bg-primary-subtle border-primary-subtle text-primary-emphasis
+                  {% else %}
+                    bg-warning-subtle border-warning-subtle text-warning-emphasis
+                  {% endif %}
+                ">
+                  <div class="small fw-bold">
+                    <i class="bi bi-check2-circle me-1"></i>
+                    You have {{ item.matched_count }} of {{ item.total_count }} ingredients
+                  </div>
+                  <span class="badge {% if item.match_percentage >= 80 %}bg-success{% elif item.match_percentage >= 50 %}bg-primary{% else %}bg-warning text-dark{% endif %} rounded-pill">
+                    {{ item.match_percentage }}% Match
+                  </span>
+                </div>
+                <div class="progress mb-3" style="height: 7px;" role="progressbar" aria-valuenow="{{ item.match_percentage }}" aria-valuemin="0" aria-valuemax="100">
+                  <div class="progress-bar {% if item.match_percentage >= 80 %}bg-success{% elif item.match_percentage >= 50 %}bg-primary{% else %}bg-warning{% endif %}" style="width: {{ item.match_percentage }}%"></div>
+                </div>
+
+                <h5 class="card-title mb-2">
+                  <a href="{{ url_for('recipes.detail', recipe_id=recipe.id) }}" class="text-dark">
+                    {{ recipe.title }}
+                  </a>
+                </h5>
+
+                <!-- Matched and Missing Breakdown -->
+                <div class="mb-3 small flex-grow-1">
+                  {% if item.missing_ingredients %}
+                    <div class="text-muted fw-semibold mb-1">
+                      <i class="bi bi-exclamation-circle text-danger me-1"></i> Missing ({{ item.missing_ingredients|length }}):
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                      {% for missing in item.missing_ingredients %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                          + {{ missing }}
+                        </span>
+                      {% endfor %}
+                    </div>
+                  {% else %}
+                    <div class="text-success small fw-semibold mb-2">
+                      <i class="bi bi-check-all me-1"></i> You have all ingredients for this recipe!
+                    </div>
+                  {% endif %}
+
+                  {% if item.matched_ingredients and ingredients_query %}
+                    <div class="text-muted fw-semibold mb-1">
+                      <i class="bi bi-check-circle text-success me-1"></i> Matched:
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                      {% for matched in item.matched_ingredients %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                          &check; {{ matched }}
+                        </span>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                </div>
+
+                <!-- Footer details -->
+                <div class="recipe-meta d-flex align-items-center justify-content-between pt-3 border-top">
+                  <span>
+                    <i class="bi bi-clock me-1"></i> {{ recipe.total_time_minutes }} min
+                  </span>
+                  <span>
+                    <i class="bi bi-star-fill text-warning me-1"></i> {{ recipe.average_rating }}
+                  </span>
+                  <a href="{{ url_for('recipes.detail', recipe_id=recipe.id) }}" class="btn btn-outline-primary btn-sm">
+                    View Recipe &raquo;
+                  </a>
+                </div>
+              </div>
+            </article>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state my-4">
+        <i class="bi bi-emoji-neutral empty-icon"></i>
+        <h5 class="fw-bold">No approved recipes matched these ingredients</h5>
+        <p class="small mb-3">Try entering fewer specific ingredients (e.g. &lsquo;chicken, pasta&rsquo;) or searching by recipe title.</p>
+        <a href="{{ url_for('recipes.browse') }}" class="btn btn-outline-primary btn-sm">Browse All Recipes</a>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="empty-state my-4">
+      <i class="bi bi-basket2 empty-icon text-primary"></i>
+      <h5 class="fw-bold">Ready to match your pantry</h5>
+      <p class="small mb-0">Enter a few ingredients above or click the quick-add chips to find dishes you can cook right now.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var ingInput = document.getElementById('ingredients');
+    document.querySelectorAll('.quick-ing-chip').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        if (!ingInput) return;
+        var val = this.dataset.ingredient;
+        var parts = ingInput.value
+          .split(',')
+          .map(function (s) { return s.trim(); })
+          .filter(Boolean);
+        var exists = parts.some(function (p) { return p.toLowerCase() === val.toLowerCase(); });
+        if (!exists) {
+          parts.push(val);
+          ingInput.value = parts.join(', ');
+        }
+        ingInput.focus();
+      });
+    });
+
+    document.querySelectorAll('.cookbook-card-toggle-btn').forEach(function (btn) {
+      btn.addEventListener('click', async function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var recipeId = this.dataset.recipeId;
+        var icon = this.querySelector('i');
+        try {
+          var res = await fetch('/cookbook/toggle/' + recipeId, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': window.getCsrfToken()
+            }
+          });
+          var data = await res.json();
+          if (res.ok && data.success) {
+            btn.classList.toggle('active', data.saved);
+            icon.className = data.saved ? 'bi bi-bookmark-fill' : 'bi bi-bookmark';
+            btn.setAttribute('title', data.saved ? 'Saved in your cookbook' : 'Save to cookbook');
+            window.showToast(data.message, data.saved ? 'success' : 'info');
+          } else {
+            window.showToast(data.error || 'Could not update cookbook.', 'danger');
+          }
+        } catch (err) {
+          window.showToast('Network error while saving recipe.', 'danger');
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

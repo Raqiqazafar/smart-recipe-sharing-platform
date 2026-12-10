@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block title %}My Recipes Dashboard &bull; Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+  <!-- Dashboard Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
+    <div>
+      <span class="meta-pill mb-2"><i class="bi bi-card-checklist"></i> Creator Studio</span>
+      <h2 class="fw-bold mb-1">My Recipes Dashboard</h2>
+      <p class="text-muted small mb-0">Manage your culinary submissions and track moderation review status</p>
+    </div>
+    <a href="{{ url_for('recipes.create') }}" class="btn btn-primary btn-sm px-3 text-white">
+      <i class="bi bi-plus-lg me-1"></i> Submit New Recipe
+    </a>
+  </div>
+
+  <!-- Summary Statistics Metric Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="stat-card h-100">
+        <div class="stat-value text-dark">{{ stats.total }}</div>
+        <div class="stat-label mt-1">Total Submitted</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card h-100">
+        <div class="stat-value text-success">{{ stats.approved }}</div>
+        <div class="stat-label mt-1">Approved &amp; Live</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card h-100">
+        <div class="stat-value text-warning">{{ stats.pending }}</div>
+        <div class="stat-label mt-1">Pending Moderation</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="stat-card h-100">
+        <div class="stat-value text-danger">{{ stats.rejected }}</div>
+        <div class="stat-label mt-1">Needs Revisions</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Filter Tabs -->
+  <ul class="nav nav-pills mb-4 gap-2">
+    <li class="nav-item">
+      <a class="nav-link {% if current_status == 'all' %}active{% endif %}" href="{{ url_for('recipes.my_recipes', status='all') }}">
+        All Recipes ({{ stats.total }})
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if current_status == 'approved' %}active{% endif %}" href="{{ url_for('recipes.my_recipes', status='approved') }}">
+        <span class="badge bg-success-subtle text-success me-1">&bull;</span> Approved ({{ stats.approved }})
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if current_status == 'pending' %}active{% endif %}" href="{{ url_for('recipes.my_recipes', status='pending') }}">
+        <span class="badge bg-warning-subtle text-warning me-1">&bull;</span> Pending ({{ stats.pending }})
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link {% if current_status == 'rejected' %}active{% endif %}" href="{{ url_for('recipes.my_recipes', status='rejected') }}">
+        <span class="badge bg-danger-subtle text-danger me-1">&bull;</span> Rejected ({{ stats.rejected }})
+      </a>
+    </li>
+  </ul>
+
+  <!-- Recipes List / Cards -->
+  {% if recipes %}
+    <div class="d-flex flex-column gap-3 mb-5">
+      {% for recipe in recipes %}
+        <div class="card border shadow-sm rounded-4 overflow-hidden bg-white">
+          <div class="card-body p-3 p-md-4">
+            <div class="row align-items-center g-3">
+              <!-- Recipe Thumbnail -->
+              <div class="col-12 col-sm-3 col-md-2 text-center">
+                {% if recipe.image_url %}
+                  <img src="{{ recipe.image_url }}" alt="{{ recipe.title }}" class="img-fluid rounded-3 border" style="height: 105px; width: 100%; object-fit: cover;">
+                {% else %}
+                  <div class="cover-{{ recipe.category }} rounded-3 d-flex align-items-center justify-content-center text-white" style="height: 105px; width: 100%;">
+                    <i class="bi bi-egg-fried fs-2"></i>
+                  </div>
+                {% endif %}
+              </div>
+
+              <!-- Recipe Info -->
+              <div class="col-12 col-sm-6 col-md-7">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                  {% if recipe.status == 'approved' %}
+                    <span class="badge bg-success text-white px-2 py-1 rounded-pill">
+                      <i class="bi bi-check-circle me-1"></i> Approved
+                    </span>
+                  {% elif recipe.status == 'pending' %}
+                    <span class="badge bg-warning text-dark px-2 py-1 rounded-pill">
+                      <i class="bi bi-hourglass-split me-1"></i> Pending Moderation
+                    </span>
+                  {% elif recipe.status == 'rejected' %}
+                    <span class="badge bg-danger text-white px-2 py-1 rounded-pill">
+                      <i class="bi bi-x-circle me-1"></i> Rejected
+                    </span>
+                  {% endif %}
+
+                  <span class="badge bg-light text-dark border text-capitalize">
+                    {{ recipe.category }}
+                  </span>
+                  {% if recipe.cuisine %}
+                    <span class="badge bg-light text-secondary border">
+                      {{ recipe.cuisine }}
+                    </span>
+                  {% endif %}
+                  <span class="text-muted extra-small ms-md-auto">
+                    Submitted {{ recipe.created_at.strftime('%b %d, %Y') }}
+                  </span>
+                </div>
+
+                <h5 class="fw-bold text-dark mb-1">
+                  <a href="{{ url_for('recipes.detail', recipe_id=recipe.id) }}" class="text-dark link-hover">
+                    {{ recipe.title }}
+                  </a>
+                </h5>
+
+                <div class="d-flex flex-wrap align-items-center gap-3 text-muted small mb-2">
+                  <span><i class="bi bi-clock me-1 text-primary"></i> {{ recipe.total_time_minutes }} mins</span>
+                  <span><i class="bi bi-star-fill text-warning me-1"></i> {{ recipe.average_rating }} ({{ recipe.total_ratings }})</span>
+                  <span><i class="bi bi-people me-1"></i> {{ recipe.servings or '-' }} servings</span>
+                </div>
+
+                <!-- Admin Rejection Callout -->
+                {% if recipe.status == 'rejected' %}
+                  <div class="alert alert-danger py-2 px-3 small mt-2 mb-0 rounded-3" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+                    <div>
+                      <div class="fw-bold mb-1">Admin Rejection Reason:</div>
+                      <div>{{ recipe.rejection_reason or 'No detailed explanation was provided by the moderator.' }}</div>
+                      <div class="extra-small opacity-75 mt-1">
+                        Edit this recipe to make the requested modifications, and save it to automatically resubmit for approval.
+                      </div>
+                    </div>
+                  </div>
+                {% endif %}
+              </div>
+
+              <!-- Action Buttons -->
+              <div class="col-12 col-sm-3 col-md-3 text-sm-end">
+                <div class="d-flex flex-sm-column gap-2 justify-content-end">
+                  <a href="{{ url_for('recipes.detail', recipe_id=recipe.id) }}" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-eye me-1"></i> View
+                  </a>
+                  <a href="{{ url_for('recipes.edit', recipe_id=recipe.id) }}" class="btn btn-outline-warning btn-sm text-dark">
+                    <i class="bi bi-pencil me-1"></i> Edit
+                  </a>
+                  <button
+                    type="button"
+                    class="btn btn-outline-danger btn-sm w-100 delete-my-recipe-btn"
+                    data-delete-url="{{ url_for('recipes.delete', recipe_id=recipe.id) }}"
+                    data-recipe-title="{{ recipe.title }}"
+                  >
+                    <i class="bi bi-trash me-1"></i> Delete
+                  </button>
+                </div>
+                {% if recipe.status == 'approved' %}
+                  <div class="extra-small text-muted mt-2 d-none d-sm-block">
+                    Editing resets to pending
+                  </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <!-- Empty State -->
+    <div class="empty-state my-4">
+      <i class="bi bi-card-checklist empty-icon"></i>
+      <h4 class="fw-bold">No recipes found</h4>
+      <p class="small mb-4">
+        {% if current_status != 'all' %}
+          You have no recipes under the &lsquo;{{ current_status }}&rsquo; status.
+        {% else %}
+          You haven&rsquo;t submitted any recipes yet. Share your favorite dish with the community!
+        {% endif %}
+      </p>
+      <a href="{{ url_for('recipes.create') }}" class="btn btn-primary btn-sm px-4 text-white">
+        <i class="bi bi-plus-lg me-1"></i> Submit Your First Recipe
+      </a>
+    </div>
+  {% endif %}
+</div>
+
+<!-- Confirm Delete Modal -->
+<div class="modal fade" id="deleteMyRecipeModal" tabindex="-1" aria-labelledby="deleteMyRecipeModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="deleteMyRecipeForm" method="POST" action="">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header">
+          <h5 class="modal-title" id="deleteMyRecipeModalLabel">
+            <i class="bi bi-trash text-danger me-2"></i>Delete Recipe
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Permanently delete <strong id="deleteMyRecipeTitle"></strong>?</p>
+          <p class="text-muted small mb-0">This action cannot be undone.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-danger">Delete Permanently</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var modalEl = document.getElementById('deleteMyRecipeModal');
+    var deleteForm = document.getElementById('deleteMyRecipeForm');
+    var titleEl = document.getElementById('deleteMyRecipeTitle');
+    if (!modalEl || !deleteForm) return;
+    var modal = new bootstrap.Modal(modalEl);
+
+    document.querySelectorAll('.delete-my-recipe-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        deleteForm.action = this.dataset.deleteUrl;
+        if (titleEl) titleEl.textContent = this.dataset.recipeTitle;
+        modal.show();
+      });
+    });
+  });
+</script>
+{% endblock %}

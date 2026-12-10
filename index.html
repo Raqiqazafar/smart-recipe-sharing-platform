@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+
+{% block title %}SmartRecipe &bull; Cook what you have, share what you love{% endblock %}
+
+{% block content %}
+<div class="container">
+
+  <!-- Hero Slider -->
+  <section class="hero-slider-wrap mb-5">
+    <div class="hero-slider" id="heroSlider" role="region" aria-roledescription="carousel" aria-label="Featured recipes" tabindex="0">
+      <div class="hs-track">
+        {% if slider_recipes %}
+          {% for r in slider_recipes %}
+          <article class="hs-slide cover-{{ r.category }}{% if loop.first %} is-active{% endif %}" role="group" aria-roledescription="slide" aria-label="{{ loop.index }} of {{ slider_recipes|length }}">
+            <div class="hs-bg" style="background-image:url('{{ r.image_url }}')"></div>
+            <div class="hs-overlay"></div>
+            <div class="hs-content">
+              <span class="hs-tag hs-anim" style="--d:.15s"><i class="bi bi-stars"></i> Featured &middot; <span class="text-capitalize">{{ r.category }}</span>{% if r.cuisine %} &middot; {{ r.cuisine }}{% endif %}</span>
+              <h1 class="hs-title hs-anim" style="--d:.3s">{{ r.title }}</h1>
+              {% if r.description %}
+                <p class="hs-desc hs-anim" style="--d:.45s">{{ r.description[:140] }}{% if r.description|length > 140 %}&hellip;{% endif %}</p>
+              {% endif %}
+              <div class="hs-meta hs-anim" style="--d:.55s">
+                <span><i class="bi bi-clock"></i> {{ r.total_time_minutes }} min</span>
+                <span class="text-capitalize"><i class="bi bi-speedometer2"></i> {{ r.difficulty }}</span>
+                <span><i class="bi bi-star-fill"></i> {{ r.average_rating }}</span>
+              </div>
+              <div class="hs-actions hs-anim" style="--d:.7s">
+                <a href="{{ url_for('recipes.detail', recipe_id=r.id) }}" class="btn btn-primary btn-lg px-4">
+                  View Recipe <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+                <a href="{{ url_for('recipes.browse') }}" class="btn btn-glass btn-lg px-4">Browse All</a>
+              </div>
+            </div>
+          </article>
+          {% endfor %}
+        {% else %}
+          <article class="hs-slide hs-fallback is-active" role="group" aria-label="Welcome">
+            <div class="hs-overlay"></div>
+            <div class="hs-content">
+              <span class="hs-tag hs-anim" style="--d:.15s"><i class="bi bi-stars"></i> Smart ingredient search</span>
+              <h1 class="hs-title hs-anim" style="--d:.3s">What&rsquo;s in your kitchen today?</h1>
+              <p class="hs-desc hs-anim" style="--d:.45s">Enter the ingredients you have and instantly discover recipes you can cook right now.</p>
+              <div class="hs-actions hs-anim" style="--d:.6s">
+                <a href="{{ url_for('recipes.browse') }}" class="btn btn-primary btn-lg px-4">Browse Recipes</a>
+              </div>
+            </div>
+          </article>
+        {% endif %}
+      </div>
+
+      {% if slider_recipes|length > 1 %}
+      <button type="button" class="hs-arrow hs-prev" aria-label="Previous slide"><i class="bi bi-chevron-left"></i></button>
+      <button type="button" class="hs-arrow hs-next" aria-label="Next slide"><i class="bi bi-chevron-right"></i></button>
+      <div class="hs-counter" aria-hidden="true"><b id="hsCurrent">01</b> / {{ '%02d'|format(slider_recipes|length) }}</div>
+      <div class="hs-dots" role="tablist" aria-label="Choose slide">
+        {% for r in slider_recipes %}
+          <button type="button" class="hs-dot{% if loop.first %} is-active{% endif %}" role="tab" aria-label="Go to slide {{ loop.index }}"><span></span></button>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Floating smart search -->
+    <div class="hs-search">
+      <form action="{{ url_for('recipes.search') }}" method="get" class="hero-search">
+        <div class="input-group input-group-lg">
+          <span class="input-group-text bg-transparent border-0 ps-3"><i class="bi bi-basket2 text-primary"></i></span>
+          <input type="text" name="ingredients" class="form-control shadow-none" placeholder="What's in your kitchen? chicken, tomato, rice&hellip;" aria-label="Ingredients you have">
+          <button class="btn btn-primary px-4 rounded-0" type="submit"><i class="bi bi-search me-1"></i> Find Recipes</button>
+        </div>
+      </form>
+      <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mt-3">
+        <span class="small text-muted fw-medium me-1">Popular:</span>
+        {% for ing in ['chicken', 'rice', 'egg', 'potato', 'tomato', 'onion', 'milk'] %}
+          <a class="chip" href="{{ url_for('recipes.search', ingredients=ing) }}">{{ ing|capitalize }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Platform Stats -->
+  <section class="mb-5 reveal">
+    <div class="row g-3 text-center justify-content-center">
+      {% for icon, value, label in [('bi-journal-richtext', stats.recipes_count, 'Recipes Shared'), ('bi-basket3', stats.ingredients_count, 'Ingredients Indexed'), ('bi-people', stats.users_count, 'Community Members')] %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <div class="stat-card h-100">
+          <div class="stat-card-icon"><i class="bi {{ icon }}"></i></div>
+          <div class="stat-badge" data-count="{{ value }}">{{ value }}</div>
+          <div class="stat-label mt-1">{{ label }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Browse by Category -->
+  <section class="mb-5 reveal">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+      <div>
+        <h2 class="section-title h3">Browse by Category</h2>
+        <p class="section-sub mb-0">Find the right dish for every moment of the day.</p>
+      </div>
+    </div>
+    <div class="row g-3">
+      {% for slug, label, icon in [('breakfast','Breakfast','bi-cup-hot'), ('lunch','Lunch','bi-basket2'), ('dinner','Dinner','bi-moon-stars'), ('dessert','Dessert','bi-cake2'), ('snack','Snack','bi-cookie'), ('drink','Drinks','bi-cup-straw')] %}
+      <div class="col-6 col-md-4 col-lg-2">
+        <a href="{{ url_for('recipes.browse', category=slug) }}" class="text-decoration-none d-block">
+          <div class="category-tile cover-{{ slug }}">
+            <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- Fresh from the Community -->
+  {% if recent_recipes %}
+  <section class="mb-5 reveal">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+      <div>
+        <h2 class="section-title h3">Fresh from the Community</h2>
+        <p class="section-sub mb-0">Newly approved recipes, reviewed by our moderators.</p>
+      </div>
+      <a href="{{ url_for('recipes.browse') }}" class="btn btn-outline-primary btn-sm px-3">
+        View all <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+    </div>
+
+    <div class="row g-4">
+      {% for recipe in recent_recipes %}
+      <div class="col-md-6 col-lg-4">
+        <article class="recipe-card h-100 d-flex flex-column">
+          <div class="cover cover-{{ recipe.category }}">
+            {% if recipe.image_url %}
+              <img src="{{ recipe.image_url }}" alt="{{ recipe.title }}" loading="lazy">
+            {% else %}
+              <i class="bi bi-egg-fried"></i>
+            {% endif %}
+            <span class="cat-pill">{{ recipe.category }}</span>
+            {% if recipe.cuisine %}
+              <span class="cuisine-pill">{{ recipe.cuisine }}</span>
+            {% endif %}
+            {% if current_user.is_authenticated %}
+              {% set is_saved = recipe.is_saved_by(current_user) %}
+              <button
+                type="button"
+                class="btn-favourite cookbook-card-toggle-btn {% if is_saved %}active{% endif %}"
+                data-recipe-id="{{ recipe.id }}"
+                aria-label="{% if is_saved %}Remove from cookbook{% else %}Save to cookbook{% endif %}"
+                title="{% if is_saved %}Saved in your cookbook{% else %}Save to cookbook{% endif %}"
+              >
+                <i class="bi {% if is_saved %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+              </button>
+            {% endif %}
+          </div>
+          <div class="p-4 d-flex flex-column flex-grow-1">
+            <h5 class="card-title mb-2">
+              <a href="{{ url_for('recipes.detail', recipe_id=recipe.id) }}" class="text-dark stretched-link">{{ recipe.title }}</a>
+            </h5>
+            {% if recipe.description %}
+              <p class="text-muted small mb-3 flex-grow-1">{{ recipe.description[:105] }}{% if recipe.description|length > 105 %}&hellip;{% endif %}</p>
+            {% else %}
+              <div class="flex-grow-1"></div>
+            {% endif %}
+            <div class="recipe-meta d-flex align-items-center justify-content-between pt-3 border-top">
+              <span><i class="bi bi-clock me-1"></i>{{ recipe.total_time_minutes }} min</span>
+              <span class="text-capitalize"><i class="bi bi-speedometer2 me-1"></i>{{ recipe.difficulty }}</span>
+              <span><i class="bi bi-star-fill text-warning me-1"></i>{{ recipe.average_rating }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% else %}
+  <section class="mb-5">
+    <div class="empty-state">
+      <i class="bi bi-egg-fried empty-icon"></i>
+      <h4>No recipes published yet</h4>
+      <p class="small mb-3">Be the first to share a dish with the community.</p>
+      <a href="{{ url_for('recipes.create') if current_user.is_authenticated else url_for('auth.register') }}" class="btn btn-primary">Share a Recipe</a>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- How it works -->
+  <section class="mb-5 reveal">
+    <div class="text-center mb-4">
+      <h2 class="section-title h3">How it works</h2>
+      <p class="section-sub">Three simple steps from pantry to plate</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="card h-100 feature-card p-4 text-center">
+          <div class="feature-icon-wrapper mx-auto"><i class="bi bi-search-heart"></i></div>
+          <span class="step-number-pill mx-auto">STEP 1</span>
+          <h5 class="mb-2">Search by ingredients</h5>
+          <p class="text-secondary small mb-0">Type what you have at home and see recipes ranked by how many ingredients you already own.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 feature-card p-4 text-center">
+          <div class="feature-icon-wrapper mx-auto"><i class="bi bi-journal-bookmark"></i></div>
+          <span class="step-number-pill mx-auto">STEP 2</span>
+          <h5 class="mb-2">Save to your cookbook</h5>
+          <p class="text-secondary small mb-0">Bookmark favourites in your personal digital cookbook and come back to them anytime.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100 feature-card p-4 text-center">
+          <div class="feature-icon-wrapper mx-auto"><i class="bi bi-pencil-square"></i></div>
+          <span class="step-number-pill mx-auto">STEP 3</span>
+          <h5 class="mb-2">Share your own recipes</h5>
+          <p class="text-secondary small mb-0">Post your signature dish. After a quick moderator review it goes live for everyone.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section class="mb-4 reveal">
+    <div class="cta-banner p-4 p-md-5 text-center">
+      {% if current_user.is_authenticated and not current_user.is_admin %}
+        <h3 class="fw-bold mb-2">Got a dish worth sharing?</h3>
+        <p class="mb-4 opacity-75">Submit your recipe and let the community taste it.</p>
+        <a href="{{ url_for('recipes.create') }}" class="btn btn-light px-4">Share a Recipe</a>
+      {% elif not current_user.is_authenticated %}
+        <h3 class="fw-bold mb-2">Join the SmartRecipe community</h3>
+        <p class="mb-4 opacity-75">Create a free account to share recipes and build your own cookbook.</p>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-light px-4">Create Account</a>
+      {% else %}
+        <h3 class="fw-bold mb-2">Keep the kitchen running</h3>
+        <p class="mb-4 opacity-75">Review new submissions waiting for moderation.</p>
+        <a href="{{ url_for('admin.recipes') }}" class="btn btn-light px-4">Moderate Recipes</a>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+
+<script>
+  (function () {
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    /* ---------- Hero slider ---------- */
+    var slider = document.getElementById('heroSlider');
+    if (slider) {
+      var slides = slider.querySelectorAll('.hs-slide');
+      var dots = slider.querySelectorAll('.hs-dot');
+      var counter = document.getElementById('hsCurrent');
+      var DURATION = 6500, index = 0, timer = null, paused = false;
+      slider.style.setProperty('--hs-duration', DURATION + 'ms');
+
+      function show(i) {
+        if (slides.length < 2) return;
+        index = (i + slides.length) % slides.length;
+        slides.forEach(function (s, n) { s.classList.toggle('is-active', n === index); });
+        dots.forEach(function (d, n) {
+          d.classList.remove('is-active');
+          void d.offsetWidth;               // restart progress animation
+          d.classList.toggle('is-active', n === index);
+          d.setAttribute('aria-selected', n === index ? 'true' : 'false');
+        });
+        if (counter) counter.textContent = String(index + 1).padStart(2, '0');
+      }
+      function stop() { clearTimeout(timer); }
+      function schedule() {
+        stop();
+        if (reduce || paused || slides.length < 2) return;
+        timer = setTimeout(function () { show(index + 1); schedule(); }, DURATION);
+      }
+      function go(i) { show(i); schedule(); }
+
+      var prev = slider.querySelector('.hs-prev'), next = slider.querySelector('.hs-next');
+      if (prev) prev.addEventListener('click', function () { go(index - 1); });
+      if (next) next.addEventListener('click', function () { go(index + 1); });
+      dots.forEach(function (d, n) { d.addEventListener('click', function () { go(n); }); });
+
+      slider.addEventListener('mouseenter', function () { paused = true; slider.classList.add('is-paused'); stop(); });
+      slider.addEventListener('mouseleave', function () { paused = false; slider.classList.remove('is-paused'); show(index); schedule(); });
+      slider.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') go(index - 1);
+        if (e.key === 'ArrowRight') go(index + 1);
+      });
+
+      var startX = null;
+      slider.addEventListener('touchstart', function (e) { startX = e.touches[0].clientX; }, { passive: true });
+      slider.addEventListener('touchend', function (e) {
+        if (startX === null) return;
+        var dx = e.changedTouches[0].clientX - startX;
+        if (Math.abs(dx) > 45) go(index + (dx < 0 ? 1 : -1));
+        startX = null;
+      }, { passive: true });
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stop(); else schedule();
+      });
+      if (reduce) slider.classList.add('no-motion');
+      schedule();
+    }
+
+    /* ---------- Scroll reveal ---------- */
+    var items = document.querySelectorAll('.reveal');
+    if ('IntersectionObserver' in window && !reduce) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { en.target.classList.add('in-view'); io.unobserve(en.target); }
+        });
+      }, { threshold: 0.12 });
+      items.forEach(function (el) { io.observe(el); });
+    } else {
+      items.forEach(function (el) { el.classList.add('in-view'); });
+    }
+
+    /* ---------- Count-up stats ---------- */
+    document.querySelectorAll('[data-count]').forEach(function (el) {
+      var target = parseInt(el.getAttribute('data-count'), 10);
+      if (reduce || isNaN(target) || target < 2) return;
+      var done = false;
+      var obs = new IntersectionObserver(function (en) {
+        if (!en[0].isIntersecting || done) return;
+        done = true; obs.disconnect();
+        var t0 = performance.now(), dur = 1100;
+        (function tick(t) {
+          var p = Math.min((t - t0) / dur, 1);
+          el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+          if (p < 1) requestAnimationFrame(tick);
+        })(t0);
+      }, { threshold: 0.6 });
+      obs.observe(el);
+    });
+  })();
+</script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('.cookbook-card-toggle-btn').forEach(function (btn) {
+      btn.addEventListener('click', async function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var recipeId = this.dataset.recipeId;
+        var icon = this.querySelector('i');
+        try {
+          var res = await fetch('/cookbook/toggle/' + recipeId, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Requested-With': 'XMLHttpRequest',
+              'X-CSRFToken': window.getCsrfToken()
+            }
+          });
+          var data = await res.json();
+          if (res.ok && data.success) {
+            this.classList.toggle('active', data.saved);
+            icon.className = data.saved ? 'bi bi-bookmark-fill' : 'bi bi-bookmark';
+            this.setAttribute('title', data.saved ? 'Saved in your cookbook' : 'Save to cookbook');
+            window.showToast(data.message, data.saved ? 'success' : 'info');
+          } else {
+            window.showToast(data.error || 'Could not update cookbook.', 'danger');
+          }
+        } catch (err) {
+          window.showToast('Network error while saving recipe.', 'danger');
+        }
+      });
+    });
+  });
+</script>
+{% endblock %}

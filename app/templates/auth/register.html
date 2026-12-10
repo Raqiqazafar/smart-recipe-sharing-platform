@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}Create Account &bull; Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+      <div class="card auth-card shadow-sm border">
+        <div class="card-body p-4 p-md-5">
+          <div class="text-center mb-4">
+            <div class="feature-icon-wrapper mx-auto mb-3 rounded-circle">
+              <i class="bi bi-person-plus"></i>
+            </div>
+            <h3 class="fw-bold text-dark">Join SmartRecipe</h3>
+            <p class="text-muted small mb-0">Create an account to discover, share, and curate culinary recipes</p>
+          </div>
+
+          <form method="POST" action="{{ url_for('auth.register') }}" novalidate>
+            {{ form.hidden_tag() }}
+
+            <!-- Username Field -->
+            <div class="mb-3">
+              <label for="{{ form.username.id }}" class="form-label fw-semibold small">
+                {{ form.username.label.text }}
+              </label>
+              <div class="input-group">
+                <span class="input-group-text border-end-0">
+                  <i class="bi bi-person"></i>
+                </span>
+                {{ form.username(
+                  class="form-control border-start-0" + (" is-invalid" if form.username.errors else ""),
+                  placeholder="e.g. gourmet_chef",
+                  autocomplete="username",
+                  required=True
+                ) }}
+              </div>
+              {% for error in form.username.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+              <div class="form-text text-muted extra-small">Letters, numbers, underscores, and hyphens (3-64 characters).</div>
+            </div>
+
+            <!-- Email Field -->
+            <div class="mb-3">
+              <label for="{{ form.email.id }}" class="form-label fw-semibold small">
+                {{ form.email.label.text }}
+              </label>
+              <div class="input-group">
+                <span class="input-group-text border-end-0">
+                  <i class="bi bi-envelope"></i>
+                </span>
+                {{ form.email(
+                  class="form-control border-start-0" + (" is-invalid" if form.email.errors else ""),
+                  placeholder="chef@example.com",
+                  autocomplete="email",
+                  required=True
+                ) }}
+              </div>
+              {% for error in form.email.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <!-- Password Field -->
+            <div class="mb-3">
+              <label for="{{ form.password.id }}" class="form-label fw-semibold small">
+                {{ form.password.label.text }}
+              </label>
+              <div class="input-group">
+                <span class="input-group-text border-end-0">
+                  <i class="bi bi-shield-lock"></i>
+                </span>
+                {{ form.password(
+                  class="form-control border-start-0 border-end-0" + (" is-invalid" if form.password.errors else ""),
+                  placeholder="Choose a strong password",
+                  autocomplete="new-password",
+                  required=True
+                ) }}
+                <button type="button" class="btn password-toggle-btn border-start-0" data-target="{{ form.password.id }}" aria-label="Show password">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+              {% for error in form.password.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+              <div class="d-flex flex-wrap gap-2 mt-2 extra-small text-muted" id="pwdPolicyHints">
+                <span id="ruleLen"><i class="bi bi-circle me-1"></i>8+ chars</span>
+                <span id="ruleLetter"><i class="bi bi-circle me-1"></i>1 letter</span>
+                <span id="ruleNumber"><i class="bi bi-circle me-1"></i>1 number</span>
+              </div>
+            </div>
+
+            <!-- Confirm Password Field -->
+            <div class="mb-4">
+              <label for="{{ form.confirm_password.id }}" class="form-label fw-semibold small">
+                {{ form.confirm_password.label.text }}
+              </label>
+              <div class="input-group">
+                <span class="input-group-text border-end-0">
+                  <i class="bi bi-shield-check"></i>
+                </span>
+                {{ form.confirm_password(
+                  class="form-control border-start-0 border-end-0" + (" is-invalid" if form.confirm_password.errors else ""),
+                  placeholder="Repeat your chosen password",
+                  autocomplete="new-password",
+                  required=True
+                ) }}
+                <button type="button" class="btn password-toggle-btn border-start-0" data-target="{{ form.confirm_password.id }}" aria-label="Show confirm password">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+              {% for error in form.confirm_password.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+              <div class="extra-small text-muted mt-1 d-none" id="ruleMatch"></div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="d-grid mb-3">
+              <button type="submit" class="btn btn-primary py-2 fw-semibold text-white">
+                <i class="bi bi-person-check me-1"></i> Register Account
+              </button>
+            </div>
+          </form>
+
+          <div class="divider">or</div>
+
+          <div class="text-center small text-muted">
+            Already have an account?
+            <a href="{{ url_for('auth.login') }}" class="text-primary fw-semibold link-hover">
+              Sign In
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var pwd = document.getElementById('{{ form.password.id }}');
+    var conf = document.getElementById('{{ form.confirm_password.id }}');
+    var rLen = document.getElementById('ruleLen');
+    var rLet = document.getElementById('ruleLetter');
+    var rNum = document.getElementById('ruleNumber');
+    var rMatch = document.getElementById('ruleMatch');
+
+    var setRule = function (el, ok, label) {
+      if (!el) return;
+      el.className = ok ? 'text-success fw-semibold' : 'text-muted';
+      el.innerHTML = '<i class="bi ' + (ok ? 'bi-check-circle-fill' : 'bi-circle') + ' me-1"></i>' + label;
+    };
+
+    var validateLive = function () {
+      if (!pwd) return;
+      var v = pwd.value || '';
+      setRule(rLen, v.length >= 8, '8+ chars');
+      setRule(rLet, /[A-Za-z]/.test(v), '1 letter');
+      setRule(rNum, /\d/.test(v), '1 number');
+      if (conf && rMatch) {
+        if (!conf.value) {
+          rMatch.classList.add('d-none');
+        } else {
+          rMatch.classList.remove('d-none');
+          var matched = conf.value === v;
+          rMatch.className = 'extra-small mt-1 ' + (matched ? 'text-success fw-semibold' : 'text-danger');
+          rMatch.innerHTML = matched
+            ? '<i class="bi bi-check-circle-fill me-1"></i>Passwords match'
+            : '<i class="bi bi-x-circle me-1"></i>Passwords do not match yet';
+        }
+      }
+    };
+
+    if (pwd) pwd.addEventListener('input', validateLive);
+    if (conf) conf.addEventListener('input', validateLive);
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - Smart Recipe Platform{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-3 px-lg-4 py-3">
+  <!-- Admin Header and Quick Nav -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom gap-3">
+    <div>
+      <span class="meta-pill mb-2"><i class="bi bi-shield-lock"></i> Control Center</span>
+      <h1 class="h3 fw-bold text-dark mb-1">
+        <i class="bi bi-speedometer2 text-danger me-2"></i>Administration Dashboard
+      </h1>
+      <p class="text-muted mb-0 small">
+        Overview of platform metrics, recipe moderation queue, and user management.
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{{ url_for('admin.recipes') }}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-card-checklist me-1"></i> Moderate Recipes
+        {% if stats.pending_count > 0 %}
+          <span class="badge bg-warning text-dark ms-1">{{ stats.pending_count }}</span>
+        {% endif %}
+      </a>
+      <a href="{{ url_for('admin.users') }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-people me-1"></i> Manage Users
+      </a>
+      <a href="{{ url_for('admin.audit_log') }}" class="btn btn-outline-dark btn-sm">
+        <i class="bi bi-journal-text me-1"></i> Audit Log
+      </a>
+    </div>
+  </div>
+
+  <!-- Summary Metric Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card shadow-sm border border-start border-primary border-4 h-100">
+        <div class="card-body py-3">
+          <div class="text-uppercase text-muted extra-small fw-semibold">Total Users</div>
+          <div class="fs-3 fw-bold text-dark mt-1 tabular-nums">{{ stats.total_users }}</div>
+          <div class="text-muted extra-small mt-1">
+            <i class="bi bi-person-check text-primary me-1"></i>Registered
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card shadow-sm border border-start border-info border-4 h-100">
+        <div class="card-body py-3">
+          <div class="text-uppercase text-muted extra-small fw-semibold">New This Week</div>
+          <div class="fs-3 fw-bold text-info mt-1 tabular-nums">{{ stats.new_users_week }}</div>
+          <div class="text-muted extra-small mt-1">
+            <i class="bi bi-calendar-event text-info me-1"></i>Past 7 days
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card shadow-sm border border-start border-secondary border-4 h-100">
+        <div class="card-body py-3">
+          <div class="text-uppercase text-muted extra-small fw-semibold">Total Recipes</div>
+          <div class="fs-3 fw-bold text-dark mt-1 tabular-nums">{{ stats.total_recipes }}</div>
+          <div class="text-muted extra-small mt-1">
+            <i class="bi bi-collection text-secondary me-1"></i>Submitted
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card shadow-sm border border-start border-warning border-4 h-100 bg-warning-subtle bg-opacity-25">
+        <div class="card-body py-3">
+          <div class="text-uppercase text-warning-emphasis extra-small fw-semibold">Pending Review</div>
+          <div class="fs-3 fw-bold text-warning-emphasis mt-1 tabular-nums">{{ stats.pending_count }}</div>
+          <div class="extra-small mt-1">
+            <a href="{{ url_for('admin.recipes', status='pending') }}" class="fw-semibold">
+              Queue review &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card shadow-sm border border-start border-success border-4 h-100">
+        <div class="card-body py-3">
+          <div class="text-uppercase text-success extra-small fw-semibold">Approved</div>
+          <div class="fs-3 fw-bold text-success mt-1 tabular-nums">{{ stats.approved_count }}</div>
+          <div class="text-muted extra-small mt-1">
+            <i class="bi bi-check-circle text-success me-1"></i>Public live
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-6 col-md-4 col-xl-2">
+      <div class="card shadow-sm border border-start border-danger border-4 h-100">
+        <div class="card-body py-3">
+          <div class="text-uppercase text-danger extra-small fw-semibold">Rejected</div>
+          <div class="fs-3 fw-bold text-danger mt-1 tabular-nums">{{ stats.rejected_count }}</div>
+          <div class="text-muted extra-small mt-1">
+            <i class="bi bi-x-circle text-danger me-1"></i>Revisions needed
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart and Pending Queue Row -->
+  <div class="row g-4 mb-4">
+    <!-- Chart.js 14-day Submissions Chart -->
+    <div class="col-lg-7">
+      <div class="card shadow-sm border h-100">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0 text-dark">
+            <i class="bi bi-graph-up text-primary me-2"></i>Recipe Submissions (Last 14 Days)
+          </h2>
+          <span class="badge bg-light text-muted border">Daily Trend</span>
+        </div>
+        <div class="card-body">
+          <div style="position: relative; height: 270px;">
+            <canvas id="submissionsChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pending Queue Snapshot -->
+    <div class="col-lg-5">
+      <div class="card shadow-sm border h-100">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0 text-dark">
+            <i class="bi bi-hourglass-split text-warning me-2"></i>Pending Moderation
+          </h2>
+          <a href="{{ url_for('admin.recipes', status='pending') }}" class="small fw-semibold">
+            View All ({{ stats.pending_count }})
+          </a>
+        </div>
+        <div class="card-body p-0">
+          {% if recent_pending %}
+            <div class="list-group list-group-flush">
+              {% for recipe in recent_pending %}
+                <div class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3">
+                  <div class="me-2 text-truncate">
+                    <a href="{{ url_for('admin.recipe_review', recipe_id=recipe.id) }}" class="fw-semibold text-dark text-truncate d-block">
+                      {{ recipe.title }}
+                    </a>
+                    <span class="text-muted extra-small">
+                      by {{ recipe.author.username }} &bull; {{ recipe.category|capitalize }} &bull; {{ recipe.created_at.strftime('%b %d, %H:%M') if recipe.created_at else '' }}
+                    </span>
+                  </div>
+                  <div>
+                    <a href="{{ url_for('admin.recipe_review', recipe_id=recipe.id) }}" class="btn btn-sm btn-outline-primary py-1 px-2 extra-small">
+                      Review
+                    </a>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="p-4 text-center text-muted">
+              <i class="bi bi-check2-all text-success fs-1 d-block mb-2"></i>
+              <p class="mb-0 small">No pending recipes in the moderation queue!</p>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Audit Log Table -->
+  <div class="card shadow-sm border mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+      <h2 class="h6 fw-bold mb-0 text-dark">
+        <i class="bi bi-journal-text text-secondary me-2"></i>Recent Administrative Activity
+      </h2>
+      <a href="{{ url_for('admin.audit_log') }}" class="btn btn-sm btn-outline-secondary">
+        Full Audit Log &rarr;
+      </a>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 0.9rem;">
+          <thead class="table-light">
+            <tr>
+              <th scope="col" style="width: 160px;">Timestamp</th>
+              <th scope="col" style="width: 140px;">Administrator</th>
+              <th scope="col" style="width: 170px;">Action</th>
+              <th scope="col" style="width: 110px;">Target Type</th>
+              <th scope="col">Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for action in recent_actions %}
+              <tr>
+                <td class="text-muted small">
+                  {{ action.created_at.strftime('%Y-%m-%d %H:%M') if action.created_at else '-' }}
+                </td>
+                <td class="fw-medium text-dark">
+                  <i class="bi bi-shield-check text-danger me-1"></i>{{ action.admin.username }}
+                </td>
+                <td>
+                  {% if 'approve' in action.action %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                      <i class="bi bi-check-circle me-1"></i>{{ action.action }}
+                    </span>
+                  {% elif 'reject' in action.action %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                      <i class="bi bi-x-circle me-1"></i>{{ action.action }}
+                    </span>
+                  {% elif 'delete' in action.action %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                      <i class="bi bi-trash me-1"></i>{{ action.action }}
+                    </span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                      {{ action.action }}
+                    </span>
+                  {% endif %}
+                </td>
+                <td class="text-uppercase extra-small text-muted">{{ action.target_type }}</td>
+                <td class="text-muted small text-break">{{ action.details or '-' }}</td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="5" class="text-center text-muted py-4">No recorded admin actions yet.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var ctx = document.getElementById('submissionsChart');
+    if (!ctx || typeof Chart === 'undefined') return;
+
+    var labels = {{ chart_labels|tojson }};
+    var data = {{ chart_data|tojson }};
+
+    var getThemeTokens = function () {
+      var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+      return {
+        line: dark ? '#fb923c' : '#c2410c',
+        fill: dark ? 'rgba(251, 146, 60, 0.16)' : 'rgba(194, 65, 12, 0.12)',
+        tick: dark ? '#a89d91' : '#78716c',
+        grid: dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(28, 25, 23, 0.06)'
+      };
+    };
+
+    var t = getThemeTokens();
+    var chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Recipe Submissions',
+          data: data,
+          borderColor: t.line,
+          backgroundColor: t.fill,
+          borderWidth: 2.5,
+          pointBackgroundColor: t.line,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          fill: true,
+          tension: 0.35
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function (context) {
+                return ' ' + context.parsed.y + ' submission(s)';
+              }
+            }
+          }
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { stepSize: 1, precision: 0, color: t.tick },
+            grid: { color: t.grid }
+          },
+          x: {
+            ticks: { color: t.tick },
+            grid: { display: false }
+          }
+        }
+      }
+    });
+
+    window.addEventListener('themechange', function () {
+      var nt = getThemeTokens();
+      chart.data.datasets[0].borderColor = nt.line;
+      chart.data.datasets[0].backgroundColor = nt.fill;
+      chart.data.datasets[0].pointBackgroundColor = nt.line;
+      chart.options.scales.y.ticks.color = nt.tick;
+      chart.options.scales.y.grid.color = nt.grid;
+      chart.options.scales.x.ticks.color = nt.tick;
+      chart.update();
+    });
+  });
+</script>
+{% endblock %}
