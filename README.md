@@ -32,6 +32,7 @@ A web-based recipe discovery, creation, moderation, and personal cookbook platfo
 ## Local Setup
 
 1. **Clone the repository:**
+
    ```bash
-  git clone https://github.com/Raqiqazafar/smart-recipe-sharing-platform.git
+   git clone https://github.com/Raqiqazafar/smart-recipe-sharing-platform.git
    cd smart-recipe-sharing-platform
